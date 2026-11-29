@@ -3,13 +3,15 @@
     "data": [
       {
         "access": "shared",
-        "created": 1795429718,
-        "id": "0oq1cuj5oo",
+        "created": 1795608656,
+        "external_app_key": null,
+        "id": "byipgg7c43",
         "livemode": false,
         "name": "Preview shell",
         "object": "app",
         "package_name": "com.example.preview",
-        "platform": "android"
+        "platform": "android",
+        "registered": null
       }
     ],
     "has_more": false,

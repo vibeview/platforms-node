@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import type { Submission, SubmissionLog } from '../src/index';
+import { errorBody, fakeApi, ORG, testClient } from './helpers';
+
+const submission: Submission = {
+  object: 'submission',
+  id: 'sub_4k2m9q7x1d',
+  build: 'Rb4kT9wQxZ',
+  app: 'Hq7tWc2xLp',
+  store: 'play',
+  track: 'internal',
+  status: 'succeeded',
+  state: 'released',
+  failure_reason: null,
+  error_summary: null,
+  play_key: 'release',
+  version_code: 42,
+  version_name: '1.4.2',
+  created: 1764072000,
+  finished: 1764072190,
+  livemode: false,
+};
+
+describe('submissions', () => {
+  it('lists the account submissions with the filters as query parameters', async () => {
+    const api = await fakeApi([
+      { status: 200, body: { object: 'list', data: [submission], has_more: false } },
+    ]);
+    const page = await testClient(api, { account: ORG }).client.submissions.list({
+      build: 'Rb4kT9wQxZ',
+      app: 'Hq7tWc2xLp',
+      limit: 5,
+    });
+    expect(page.data[0]?.id).toBe(submission.id);
+    const seen = api.seen[0]!;
+    expect(seen.method).toBe('GET');
+    expect(seen.url.pathname).toBe('/api/v1/submissions');
+    expect(Object.fromEntries(seen.url.searchParams)).toEqual({
+      build: 'Rb4kT9wQxZ',
+      app: 'Hq7tWc2xLp',
+      limit: '5',
+    });
+    expect(seen.headers['vibeview-account']).toBe(ORG);
+  });
+
+  it('retrieves one and reads its log from an offset', async () => {
+    const log: SubmissionLog = {
+      object: 'submission_log',
+      submission: submission.id,
+      content: 'tail',
+      offset: 14,
+      status: 'running',
+      livemode: false,
+    };
+    const api = await fakeApi([
+      { status: 200, body: submission },
+      { status: 200, body: log },
+    ]);
+    const { client } = testClient(api, { account: ORG });
+    expect((await client.submissions.retrieve(submission.id)).play_key).toBe('release');
+    expect((await client.submissions.log(submission.id, { offset: 10 })).offset).toBe(14);
+    expect(api.seen[0]!.url.pathname).toBe(`/api/v1/submissions/${submission.id}`);
+    expect(api.seen[1]!.url.pathname).toBe(`/api/v1/submissions/${submission.id}/log`);
+    expect(Object.fromEntries(api.seen[1]!.url.searchParams)).toEqual({ offset: '10' });
+  });
+
+  it('creates one with an Idempotency-Key and the body as given', async () => {
+    const queued: Submission = {
+      ...submission,
+      status: 'queued',
+      state: 'uploading',
+      version_code: null,
+      version_name: null,
+      finished: null,
+    };
+    const api = await fakeApi([{ status: 201, body: queued }]);
+    const out = await testClient(api, { account: ORG }).client.submissions.create({
+      build: 'Rb4kT9wQxZ',
+      track: 'internal',
+      play_key: 'release',
+      release_notes: 'Bug fixes',
+    });
+    expect(out.status).toBe('queued');
+    const seen = api.seen[0]!;
+    expect(seen.method).toBe('POST');
+    expect(seen.url.pathname).toBe('/api/v1/submissions');
+    expect(JSON.parse(seen.body)).toEqual({
+      build: 'Rb4kT9wQxZ',
+      track: 'internal',
+      play_key: 'release',
+      release_notes: 'Bug fixes',
+    });
+    expect(seen.headers['idempotency-key']).toMatch(/.+/);
+    expect(seen.headers['vibeview-account']).toBe(ORG);
+  });
+
+  it('surfaces a test partner refused a track other than internal', async () => {
+    const api = await fakeApi([
+      {
+        status: 403,
+        body: errorBody(
+          'submission_not_allowed_on_test',
+          "An account of a test partner submits to Google Play's `internal` track only.",
+        ),
+      },
+    ]);
+    await expect(
+      testClient(api, { account: ORG }).client.submissions.create({
+        build: 'Rb4kT9wQxZ',
+        track: 'production',
+      }),
+    ).rejects.toMatchObject({ status: 403, code: 'submission_not_allowed_on_test' });
+  });
+
+  it('surfaces submission_in_progress with the submission it names', async () => {
+    const api = await fakeApi([
+      {
+        status: 409,
+        body: errorBody(
+          'submission_in_progress',
+          'A submission of this build is already running: sub_4k2m9q7x1d.',
+          { field: 'build', submission: 'sub_4k2m9q7x1d', status: 'running' },
+        ),
+      },
+    ]);
+    await expect(
+      testClient(api, { account: ORG }).client.submissions.create({
+        build: 'Rb4kT9wQxZ',
+        track: 'internal',
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'submission_in_progress',
+      error: { submission: 'sub_4k2m9q7x1d', status: 'running' },
+    });
+  });
+
+  it('surfaces submission_not_found', async () => {
+    const api = await fakeApi([
+      {
+        status: 404,
+        body: errorBody('submission_not_found', 'No submission of this account has that id.'),
+      },
+    ]);
+    await expect(
+      testClient(api, { account: ORG }).client.submissions.retrieve('sub_nope'),
+    ).rejects.toMatchObject({ status: 404, code: 'submission_not_found' });
+  });
+});

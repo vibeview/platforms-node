@@ -2,9 +2,7 @@
   "body": {
     "data": [
       {
-        "allowed_domains": [
-          "demo.example.com"
-        ],
+        "allowed_domains": ["demo.example.com"],
         "app": "ut1avdssz3",
         "created": 1795438843,
         "device_config": {

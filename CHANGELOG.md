@@ -5,6 +5,221 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-11-29
+
+### Added
+
+- Every session carries `installed_build`: the id of the app build its device runs (the build it
+  installs when it starts: its `build`, or the app's newest when it has none), in reads and in
+  `session.*` events; `null` until the session has a device, and once that build is deleted.
+  `build` keeps its meaning (the build the session was created with). With `reuse: true` and a
+  `build`, a session is returned only while its `installed_build` is that build (or it has none
+  yet).
+- `sessions.install(session, {build, launch_params?})`: installs a build of the session's app
+  into an active session and opens it (the app restarts), answering the session with its
+  `installed_build` (the build installed last). Only a build of the session's own app, on every
+  session (`409 app_not_in_session` for another). One install at a time per session
+  (`409 session_not_ready` while one runs). A failed install (`422 install_failed`) leaves the
+  session on its previous build when the device can still show it, otherwise the session ends;
+  one that does not finish in time (`504 install_timeout`) ends the session
+  (`infrastructure_error`); one that could not reach the device (`503 device_unreachable`)
+  leaves it on its previous build. Not idempotent and never retried; `timeoutMs` defaults to 7
+  minutes. Scope `sessions:write`.
+- The `install_failed` (422) and `install_timeout` (504) error codes.
+- `apps.builds.list(app, params?)` and `apps.builds.retrieve(appBuild)`: the builds of one of the
+  account's own apps, in the order they were first added, newest first (`limit`,
+  `starting_after`), as the new `AppBuild` object: `version`, `build_number`, `size_bytes`,
+  `sha256`, `source` (`upload` or `build`, with `build` naming the oldest build of the account
+  that succeeded with it, `null` while none has; in `app.uploaded`, the still running build
+  that stored it),
+  `expires_on` (`YYYY-MM-DD`: the day its file is removed unless the build is kept, as
+  `retention.expiring` shows it; null until such a day is set, at least 14 days ahead, and once
+  the file is gone), `runnable` (a session started through this API can run it now) and `debug`
+  (it needs a development server to run; a session started without `build` may prefer a build
+  that needs none). An app shared with your partner has none here (`404 app_not_found`), another
+  id is `404 app_build_not_found`. Scope `apps:read`.
+- `apps.upload(params)` and `apps.uploadBuild(app, params)`: upload a runnable build (an Android or
+  Android TV `.apk`, or an iOS or Apple TV simulator build, at most 500 MB) as a new app or a new
+  build of the account's app (by package, or by `external_app_key`), or as a new build of one of
+  the account's own apps. `file` is a `Blob` (on Node 20 `fs.openAsBlob(path)`, so the file is not
+  read into memory first) or a `Uint8Array`, sent under `filename` (a `File`'s own name when it has
+  one). Each answers the `AppBuild`: `201` for a new file, `200` when the same file is already
+  stored. Sent with an `Idempotency-Key`; these two calls wait 10 minutes by default. Scope
+  `apps:write`, now allowed by a contract with any of the `sessions`, `embed` or `builds`
+  capabilities (as `apps:read`).
+- `apps.del(app, params?)` and `apps.builds.del(appBuild)`: delete one of the account's own apps
+  (with its app builds and their files, build numbers, build variables set on the app, saved
+  store defaults and signing credentials; its finished cloud builds keep their records and
+  stored output, which counts until retention) or one app build, answering
+  the new `AppDeleted` / `AppBuildDeleted` (`{ object, id, deleted: true }`). The account's live
+  sessions on the app, or running the build, end `app_unavailable` in the same request. An app
+  with a cloud build in progress, an unfinished submission of one of its builds or an automatic
+  submission not sent yet is
+  `409 app_in_use` (new error code); a generated keystore never exported is
+  `409 signing_material_not_exported` unless `confirm_signing_material_loss: true`. A repeat is
+  `404`. Scope `apps:write`.
+- `Build.app_build` names the app build a simulator build made, once that build succeeded.
+- Template builds of simulator entries: a template revision's Android or Android TV entry may
+  name `distribution: "simulator"`. `builds.createFromTemplate` from such an entry builds an
+  app build of the account's app that sessions can run (the `Build`'s `app_build` once it
+  succeeds; the `app.uploaded` event is sent for it, its `AppBuild` with `source: "build"`),
+  with no signing credential needed. Its `artifact` stays null. `submit` with a simulator
+  entry is `422 invalid_request` (`field` `submit`). An output whose package is not the app's
+  fails the build with `failure_reason: "package_mismatch"`.
+- The `retention.expiring` event's items name each app build in `app_build`.
+- The `app_blocked` `failure_reason`: the app a simulator build made is one VibeView does not
+  allow to run. Nothing was stored; the build's minutes count.
+- The `app.uploaded` event is sent: for each new file an upload or a simulator template build
+  stores, with the app as `data.object` and the new `AppBuild` as `data.app_build`.
+- The `app_build_not_found` (404) error code, and the upload refusals `unsupported_platform` (422: a
+  file of a kind no session runs; the message names the accepted files), `invalid_app_file` (422),
+  `app_build_not_runnable` (422) and `package_mismatch` (409).
+- `builds.createFromTemplate`: queues a build of one of the account's own apps from a
+  revision of a build template shared with you (`app`, `source: {template, revision}`, and
+  optional `env`: values for names the revision declares, at most 50 names, 10 KB a value
+  and 64 KB together, never returned). Answers the `Build`, `queued`. Sent with an
+  `Idempotency-Key`. Scope `builds:write`.
+- `builds.createFromTemplate` takes an optional `submit`: send the build to Google Play once it
+  succeeds, with the members of `submissions.create` but `build` (`track`, `play_key`,
+  `release_status`, `rollout`, `release_notes`, `changes_not_sent_for_review`). It needs the
+  scope `submissions:write` and a contract with submissions, and is refused before the build is
+  queued when the account cannot publish, when a test partner names a track other than
+  `internal` (`submission_not_allowed_on_test`), or when the Google Play key is missing
+  (`store_key_not_found`, `store_key_required`). The submission is made on your partner's
+  authority, whichever credential asked for the build. The `Build` object carries `submit`:
+  `track`, `play_key`, `status` and `submission`, or `null` when the build asked for none.
+  `status` is `pending` (not finished, or succeeded and about to be sent), `sent`, `refused`
+  (`submission` names the submission), or `skipped` (nothing was sent: the build did not
+  succeed, or it could not be sent within a day of succeeding).
+- The `template_not_found` and `template_revision_not_found` (404), `signing_not_ready` (409),
+  `build_minutes_exhausted` (403), `build_capacity_offline`, `build_capacity_unavailable` and
+  `builds_unavailable` (503) error codes.
+- Store submissions of an account, read only: `submissions.list` (newest first; `build` and
+  `app` filter it), `submissions.retrieve` and `submissions.log` (from an `offset`, and the
+  offset to read on from). The `Submission` object carries `build`, `app`, `store`, `track`,
+  `status` (`queued`, `running`, `succeeded`, `failed`, `needs_action`), `state`,
+  `failure_reason`, `error_summary`, `play_key`, `version_code`, `version_name`, `created`,
+  `finished` and `livemode`. Scope `submissions:read`.
+- `submissions.create`: sends one of the account's builds (a succeeded production Android or
+  Android TV build) to a Google Play `track`, uploaded with the account's own Google Play key
+  (`play_key` names it; without it, the account's only key or the one named `play`), with
+  optional `release_status`, `rollout`, `release_notes` and `changes_not_sent_for_review`.
+  Answers the `Submission`, `queued`. Sent with an `Idempotency-Key`, so a retry never uploads
+  twice. An account of a test partner submits to `internal` only. Scope `submissions:write`.
+- The `build_not_submittable`, `submission_in_progress` (with `submission` and `status`) and
+  `store_key_required` (409) and `submission_not_allowed_on_test` (403) error codes;
+  `build_not_finished` (409) is also answered by `submissions.create`.
+- The `submission_not_found` (404) error code, and the `submission.succeeded`,
+  `submission.failed` and `submission.needs_action` events, now sent.
+- Build variables of an account: `buildVariables.list` (with `app`, only that app's),
+  `buildVariables.set` (a value), `buildVariables.upload` (a file, sent as
+  `multipart/form-data`; at most 64 KB for a variable of the whole account, 5 MB on an app),
+  `buildVariables.update` and `buildVariables.del`. Setting a name its scope (the account or
+  one of its apps, every profile or one) already has replaces it and keeps its id. The
+  `BuildVariable` object carries `name`, `app`, `profile`, `visibility`, `is_file`,
+  `filename`, `size`, `hint`, `created`, `updated` and `livemode`; never the value, and never
+  a `secret`'s hint. Scopes `builds:read` and `builds:write`.
+- The `variable_not_found` (404), `variable_limit_reached` (409), `file_too_large` (413) and
+  `storage_limit_reached` (403) error codes.
+- Google Play keys of an account: `playKeys.list`, `playKeys.upload` (a service account's
+  JSON key file, sent as `multipart/form-data`; an upload under a name the account already has
+  replaces that key's file and keeps its id), `playKeys.del` and `playKeys.check` (signs in to
+  Google Play with the key and returns `status`: `accepted`, `refused`, `unreadable` or
+  `unavailable`). The store key object (`StoreKey`) carries `store`, `kind`, `name`,
+  `client_email`, `last_used_at`, `created` and `livemode`; never the key file. Scopes
+  `store_keys:metadata` and `store_keys:write`.
+- The `store_key_not_found` (404) and `store_key_invalid` (422) error codes. An account may
+  check at most 10 keys a minute (`429 rate_limited`, `limit` `store_key_checks`).
+- Signing credentials of an account: `signingCredentials.list`, `signingCredentials.upload` (an
+  Android upload keystore in PKCS#12 format and its passwords, sent as `multipart/form-data`;
+  JKS and JCEKS are refused with `422 signing_credential_invalid`, convert them with
+  `keytool -importkeystore`; for one of the
+  account's own apps or for every app; an upload under a name the scope already has replaces
+  that keystore and keeps its id), `signingCredentials.generate` (VibeView makes a new Android
+  upload keystore; the answer is its metadata only, never the keystore or its passwords; a
+  name the scope already has is `409 signing_credential_exists`) and `signingCredentials.del`.
+  `upload` and `del` take `confirm_signing_material_loss`. The signing credential object
+  (`SigningCredential`) carries `app`, `platform`, `kind`, `name`, `fingerprint`, `generated`,
+  `exported`, `created` and `livemode`. Scopes `signing:metadata` and `signing:write`.
+- The `signing_credential_not_found` (404), `signing_material_not_exported` (409),
+  `signing_credential_exists` (409), `signing_credential_busy` (409) and
+  `signing_credential_invalid` (422) error codes. A `409 signing_credential_busy` (another
+  request is creating a credential of that name) is retried after `Retry-After`.
+- The `signing_material.exported` and `credential.export_required` event types are sent.
+- Shares of build templates: a share carries `template` (the build template's id; `null` for a
+  share that is not a template) beside `app`, in the shares list and in `share.*` events. A
+  template share has `kind: "template"` and `app`, `app_name` and `platform` `null`.
+- The `template.created`, `template.deleted`, `template.revision_published` and
+  `template.revision_deleted` event types, sent when your organization changes a build
+  template on the Partner page.
+- The `template.variable_set` and `template.variable_deleted` event types, sent when your
+  organization sets or deletes a variable of a build template on the Partner page. The event
+  names the template and the variable, never its value.
+- Registering an app without a binary: `apps.register(key, platform, { package_name, name,
+  initial_build_number? })` gives the account an app of its own, so its first build can be made
+  in VibeView. `key` is your own id of the app; `platform` is `android` or `androidtv`. One app
+  per key and platform: the first registration answers 201 and sends `app.registered`, a repeat
+  answers 200 with the same app and its new `name` and `package_name`. It takes an
+  `Idempotency-Key` (sent for you). `initial_build_number` raises the app's build-number
+  counter so its next automatically numbered build gets at least that number.
+- `apps.list({ external_app_key })`: the account's own apps registered with that key, one per
+  platform.
+- Every app carries `external_app_key` (the key of the account's own app; `null` without one
+  and for an app shared with your partner) and `registered` (when the account's own app was
+  registered, unix seconds; `null` for an app never registered and for a shared app).
+- `apps.versions.list(app)` and `apps.versions.set(app, platform, { build_number })`: an own
+  app's build-number counters (`app_version` objects). A set is never retried by the client
+  (a repeat could give a number a build already used out again).
+- The `package_name_locked` error code (409: the package can change only while the app has no
+  stored binary (an upload or a build's output), no build in progress and no successful
+  production build) and `app_version_not_found` (404: a `starting_after` the app has no build
+  number for).
+- The `app.registered` event is sent.
+- Builds of an account: `builds.list` (newest first; `app` and `status` filters),
+  `builds.retrieve`, `builds.logs` (from an `offset`, every secret value masked; read on from
+  the answer's `offset`), `builds.downloadArtifact` (the file a successful production build
+  made, as a stream: `body`, `size`, `contentType` and `filename`, resolved as soon as the file
+  starts to arrive; `timeoutMs` bounds only that wait and it is never retried once it has
+  started) and `builds.cancel` (a build already cancelled is returned unchanged, so it is
+  retried like a read). The build object (`Build`) carries `app`, `app_build`, `platform`,
+  `status` (`queued`, `running`, `succeeded`, `failed`, `cancelled`), `failure_reason`,
+  `error_summary`, `source`, `build_number`, `minutes`, `minutes_over_limit`, `period`,
+  `artifact` (`BuildArtifact`), `signing_credential`, `created`, `started`, `finished` and
+  `livemode`; a log is a `BuildLog`. Scopes `builds:read` and `builds:write`.
+- The `build_not_found` (404), `build_not_cancellable` (409), `build_not_finished` (409) and
+  `artifact_unavailable` (410) error codes.
+- The `build.started`, `build.succeeded`, `build.failed`, `build.cancelled` and
+  `retention.expiring` event types are sent.
+- Extra build minutes: `accounts.addExtraMinutes` takes `build_minutes` (1 to 100,000; a
+  period's total at most 1,000,000) beside `streaming_minutes`; each is optional and at least one
+  is required, and when both are sent both are added to the same period or neither is.
+  `accounts.update` takes `extra.build_minutes` (what is left from now on, 0 to 100,000) beside
+  `extra.streaming_minutes`, each optional. The account's `extra` carries `build_minutes`, what
+  is left now. They are used once the period's `build_minutes_per_month` are used up and end
+  with the period.
+- `limits.build_time_limit_s` on `accounts.create` and `accounts.update`: an account's own build
+  time limit in seconds, at least 60 and at most your contract's (`null` goes back to the
+  contract's). The account's `limits` carry `build_time_limit_s`, the limit that applies.
+- `builds.createFromTemplate` takes `time_limit_s`: that build's own time limit in seconds, from
+  60 up to what it gets without it. The `Build` carries `time_limit_s`.
+- `builds.createFromSource(params)`: a build of one of the account's own apps from its own
+  project, sent as `source` (a gzip-compressed tar archive, the whole request at most 500 MB: a
+  `Blob`, on Node 20 `fs.openAsBlob(path)`, or a `Uint8Array`, under `filename`, default
+  `source.tar.gz`) with
+  `app`, `command`, `artifact_path`, `distribution` (`production` or `simulator`) and optional
+  `node`, `profile`, `auto_increment`, `time_limit_s`, `env` and `submit`. Answers the queued
+  `Build`, its `source` `{ type: 'upload' }`. Sent with an `Idempotency-Key`; it waits 10
+  minutes by default. Scope `builds:write` (`submit` also `submissions:write`).
+
+### Changed
+
+- A build's `source` carries `type`: `template` (made from a build template; `template` and
+  `revision` as before) or `upload` (made from a project archive sent with the build;
+  `template` and `revision` are `null`).
+- A production build of an account's app now fails with `failure_reason` `package_mismatch`
+  when the package it made is not the app's, whether the app was registered or uploaded (it was
+  checked only for a registered app).
+
 ## [0.13.0] - 2026-11-24
 
 ### Added

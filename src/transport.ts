@@ -47,9 +47,20 @@ export interface Call {
   path?: Record<string, string>;
   query?: object;
   body?: unknown;
+  /**
+   * A `multipart/form-data` body (a file upload) instead of JSON. `fetch` sets its
+   * `Content-Type` and boundary, and serialises it again on each attempt.
+   */
+  form?: FormData;
   options?: RequestOptions;
   /** Counts the requests this call sent (each attempt adds one before it is sent). */
   sent?: { count: number };
+  /**
+   * A success answer is a file, handed on as a stream as soon as it starts (`stream`): the
+   * call's time-out bounds only the wait for it to start, and nothing is retried once it has.
+   * An error answer is JSON as always (and retried as always).
+   */
+  stream?: boolean;
 }
 
 /** One lookup of the partner id at a time; a failed one is forgotten. */
@@ -225,6 +236,22 @@ export class Transport {
     }
     Object.defineProperty(body, 'lastResponse', { value: meta, enumerable: false });
     return body as APIResponse<T>;
+  }
+
+  /**
+   * Sends one operation whose success answer is a file: its body as a stream, resolved as
+   * soon as the answer starts, and the answer's metadata. The call's `signal` still stops
+   * the stream while it is read. An error answer is an `APIError`, as for every call.
+   */
+  async stream(
+    op: Operation,
+    call: Call = {},
+  ): Promise<{ body: ReadableStream<Uint8Array>; meta: LastResponse }> {
+    const { body, meta } = await this.#send(op, { ...call, stream: true });
+    if (!(body instanceof ReadableStream)) {
+      throw unspecified(meta, `The API answered ${meta.status} without a file.`);
+    }
+    return { body: body as ReadableStream<Uint8Array>, meta };
   }
 
   /** A list operation: the first page, which can fetch the ones after it. */
@@ -412,7 +439,7 @@ export class Transport {
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.#credential}`,
-      Accept: 'application/json',
+      Accept: call.stream ? 'application/octet-stream, application/json' : 'application/json',
       'User-Agent': `vibeview-platforms-node/${VERSION}`,
     };
     if (op.account && this.account !== undefined) headers['VibeView-Account'] = this.account;
@@ -428,14 +455,16 @@ export class Transport {
           ? newIdempotencyKey()
           : checkIdempotencyKey(options.idempotencyKey);
     }
-    let payload: string | undefined;
-    if (call.body !== undefined) {
+    let payload: string | FormData | undefined;
+    if (call.form !== undefined) {
+      payload = call.form;
+    } else if (call.body !== undefined) {
       headers['Content-Type'] = 'application/json';
       payload = JSON.stringify(call.body);
     }
     // A request that may act twice (a device input) is never retried; one with a key is
-    // replayed by the API; GET and DELETE are safe to repeat, and so is a PATCH (the API's
-    // only one, accounts.update): the same body again changes nothing and records no event.
+    // replayed by the API; GET and DELETE are safe to repeat, and so is a PATCH: every PATCH
+    // the API has sets absolute values, so the same body again is the same state.
     const repeatable =
       op.method === 'GET' ||
       op.method === 'DELETE' ||
@@ -455,6 +484,7 @@ export class Transport {
       const canRetry = repeatable && attempt < maxRetries;
       let response: Response;
       let text: string;
+      let streamed: ReadableStream<Uint8Array> | undefined;
       const controller = new AbortController();
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -478,6 +508,13 @@ export class Transport {
         if (redirected) {
           await response.body?.cancel();
           text = '';
+        } else if (call.stream && response.ok) {
+          // Handed on unread: the time-out below stops at the answer's start, and the
+          // caller's signal (still linked to this attempt's controller) stops the stream.
+          // The caller's abort listener is removed once the body ends, errors or is
+          // cancelled, so a long-lived signal reused for many downloads keeps none.
+          streamed = releasing(response.body, () => signal?.removeEventListener('abort', onAbort));
+          text = '';
         } else {
           text = await response.text();
         }
@@ -496,7 +533,8 @@ export class Transport {
         continue;
       } finally {
         clearTimeout(timer);
-        signal?.removeEventListener('abort', onAbort);
+        // A streamed body keeps the caller's signal linked until it is read or dropped.
+        if (streamed === undefined) signal?.removeEventListener('abort', onAbort);
       }
 
       if (redirected) {
@@ -508,6 +546,9 @@ export class Transport {
       }
       const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), this.#now());
       const meta = responseMeta(response);
+      if (response.ok && streamed !== undefined) {
+        return { body: streamed, meta };
+      }
       if (response.ok) {
         try {
           return { body: JSON.parse(text) as unknown, meta };
@@ -525,7 +566,8 @@ export class Transport {
         response.status === 429 ||
         (response.status === 409 &&
           (error.code === 'idempotency_in_progress' ||
-            error.code === 'session_create_in_progress'));
+            error.code === 'session_create_in_progress' ||
+            error.code === 'signing_credential_busy'));
       if (!transient || !canRetry) throw error;
       // Waiting less than the API asked would only be refused again: a longer wait than
       // the cap is the caller's to decide (the error carries retryAfterMs).
@@ -538,6 +580,52 @@ export class Transport {
     if (retryAfterMs !== undefined) return retryAfterMs;
     return Math.floor(this.#random() * Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** attempt));
   }
+}
+
+/**
+ * `body` (none: an empty stream) handed on chunk by chunk; `release` runs once, when the
+ * stream ends, errors or is cancelled.
+ */
+function releasing(
+  body: ReadableStream<Uint8Array> | null,
+  release: () => void,
+): ReadableStream<Uint8Array> {
+  let released = false;
+  const once = () => {
+    if (!released) {
+      released = true;
+      release();
+    }
+  };
+  if (body === null) {
+    once();
+    return new ReadableStream<Uint8Array>({
+      start: (c) => {
+        c.close();
+      },
+    });
+  }
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          once();
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        once();
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      once();
+      await reader.cancel(reason);
+    },
+  });
 }
 
 /**

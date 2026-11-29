@@ -29,15 +29,61 @@ export const ERROR_CODES = {
       'This `Idempotency-Key` already created the object named by `id`; its secret is never shown again.',
   },
   app_blocked: { status: 403, meaning: 'The app is not allowed to run.' },
+  app_build_not_found: {
+    status: 404,
+    meaning: "No app build of this account's own apps has that id.",
+  },
+  app_build_not_runnable: { status: 422, meaning: 'No device VibeView offers can run this build.' },
   app_cannot_run: {
     status: 409,
     meaning: "The app's build cannot run on the device the session asked for.",
+  },
+  app_in_use: {
+    status: 409,
+    meaning:
+      'The app has a cloud build in progress, or a store submission of one of its builds that has not finished or not been sent yet. Wait for it to finish (or cancel the build), then delete the app.',
   },
   app_not_found: { status: 404, meaning: 'No app this account can use has that id.' },
   app_not_in_session: {
     status: 409,
     meaning:
       'The session runs only its own app: this would open another app or leave it (Home, the app switcher, Lock).',
+  },
+  app_version_not_found: { status: 404, meaning: 'The app has no build number for that platform.' },
+  artifact_unavailable: {
+    status: 410,
+    meaning:
+      'The build ended without a file to download: it did not succeed, it made none, or its file expired or was deleted.',
+  },
+  build_capacity_offline: {
+    status: 503,
+    meaning: 'No builder that can take this build is online now; retry after `Retry-After`.',
+  },
+  build_capacity_unavailable: {
+    status: 503,
+    meaning: 'No builder that can take this build is available.',
+  },
+  build_minutes_exhausted: {
+    status: 403,
+    meaning: 'This account has too few build minutes left this period.',
+  },
+  build_not_cancellable: {
+    status: 409,
+    meaning: 'The build has already ended: only a queued or running build can be cancelled.',
+  },
+  build_not_finished: {
+    status: 409,
+    meaning: 'The build has not ended yet: ask for its artifact once it has succeeded.',
+  },
+  build_not_found: { status: 404, meaning: 'No build of this account has that id.' },
+  build_not_submittable: {
+    status: 409,
+    meaning:
+      'The build can never be submitted: only a production build of an Android or Android TV app that succeeded can be.',
+  },
+  builds_unavailable: {
+    status: 503,
+    meaning: 'Cloud builds are switched off for now; try again later.',
   },
   busy: {
     status: 503,
@@ -71,6 +117,7 @@ export const ERROR_CODES = {
     meaning:
       'The account\'s streaming_minutes_per_month is "unlimited": there are no extra minutes to give.',
   },
+  file_too_large: { status: 413, meaning: 'The file is larger than the limit for its scope.' },
   idempotency_in_progress: {
     status: 409,
     meaning: 'A request with this `Idempotency-Key` is still running; retry after `Retry-After`.',
@@ -78,6 +125,16 @@ export const ERROR_CODES = {
   idempotency_key_reused: {
     status: 422,
     meaning: 'This `Idempotency-Key` was used with a different request; use a new key.',
+  },
+  install_failed: {
+    status: 422,
+    meaning:
+      'The device could not install this build. The session keeps its previous build when the device can still show it; otherwise the session ended.',
+  },
+  install_timeout: {
+    status: 504,
+    meaning:
+      'The device did not finish installing the build in time, and the session ended. Start a new session with the build.',
   },
   insufficient_scope: {
     status: 403,
@@ -87,6 +144,7 @@ export const ERROR_CODES = {
     status: 500,
     meaning: 'An unexpected error on our side; quote `request_id` to support.',
   },
+  invalid_app_file: { status: 422, meaning: 'The file is not a readable app build of its kind.' },
   invalid_idempotency_key: {
     status: 400,
     meaning: '`Idempotency-Key` must be 1 to 255 visible ASCII characters, sent once.',
@@ -132,6 +190,12 @@ export const ERROR_CODES = {
       'A partner credential names an account with `VibeView-Account`, never `VibeView-Organization`.',
   },
   organization_suspended: { status: 403, meaning: 'The organization or account is suspended.' },
+  package_mismatch: { status: 409, meaning: "The build's package is not the app's package." },
+  package_name_locked: {
+    status: 409,
+    meaning:
+      "The package can change only while the app has no stored binary (an upload or a build's output), no build in progress and no successful production build.",
+  },
   partner_concurrent_sessions_limit: {
     status: 403,
     meaning: 'Your accounts together are using as many devices at once as your contract allows.',
@@ -178,9 +242,66 @@ export const ERROR_CODES = {
       "The session's app is not in front yet, or is being brought back: the device takes no input and no screen read now. Retry in a few seconds.",
   },
   share_not_found: { status: 404, meaning: 'No live share of yours has that id.' },
+  signing_credential_busy: {
+    status: 409,
+    meaning:
+      'Another request is creating a signing credential of that name; retry after `Retry-After`.',
+  },
+  signing_credential_exists: {
+    status: 409,
+    meaning:
+      'The scope already has a signing credential of that name that this call does not replace: choose another name, or delete that credential first. Not retryable.',
+  },
+  signing_credential_invalid: {
+    status: 422,
+    meaning:
+      'The keystore or its passwords cannot be stored: a keystore that does not open with its passwords or alias, a certificate ending before 2033-10-22, a password with a line break, a file over 256 KB, or a scope already holding 50 credentials.',
+  },
+  signing_credential_not_found: {
+    status: 404,
+    meaning: 'No signing credential of this account has that id.',
+  },
+  signing_material_not_exported: {
+    status: 409,
+    meaning: "Export this account's signing keys first, or confirm that they may be lost.",
+  },
+  signing_not_ready: {
+    status: 409,
+    meaning: 'The app has no signing credential that can sign this build now.',
+  },
+  storage_limit_reached: {
+    status: 403,
+    meaning: "Storing this would take your organization over its plan's storage limit.",
+  },
+  store_key_invalid: {
+    status: 422,
+    meaning:
+      "The file is not a Google Play service account's JSON key (it needs `client_email` and `private_key`), or it is over 256 KB.",
+  },
+  store_key_not_found: { status: 404, meaning: 'No store key of this account has that id.' },
+  store_key_required: {
+    status: 409,
+    meaning:
+      'The account has no Google Play key this submission can use: upload one, or name one with `play_key` when the account has several and none is named `play`.',
+  },
   streaming_minutes_exhausted: {
     status: 403,
     meaning: 'The account has no streaming minutes left for this period.',
+  },
+  submission_in_progress: {
+    status: 409,
+    meaning:
+      'A submission of this build is still queued or running; `submission` names it and `status` gives its status. Follow that submission instead of sending a new one.',
+  },
+  submission_not_allowed_on_test: {
+    status: 403,
+    meaning: "An account of a test partner submits to Google Play's `internal` track only.",
+  },
+  submission_not_found: { status: 404, meaning: 'No submission of this account has that id.' },
+  template_not_found: { status: 404, meaning: 'No template you can use has that id.' },
+  template_revision_not_found: {
+    status: 404,
+    meaning: 'The template has no live revision with that id.',
   },
   tool_refused: {
     status: null,
@@ -200,7 +321,16 @@ export const ERROR_CODES = {
     status: null,
     meaning: 'An error without a specific code yet, on any 4xx or 5xx status; read `message`.',
   },
+  unsupported_platform: {
+    status: 422,
+    meaning: 'The file is not a kind of build a session can run.',
+  },
   usage_record_not_found: { status: 404, meaning: 'No usage record you can read has that id.' },
+  variable_limit_reached: {
+    status: 409,
+    meaning: 'The scope holds as many variables, or files over 64 KB, as it may.',
+  },
+  variable_not_found: { status: 404, meaning: 'No variable you can see has that name or id.' },
   visitor_account_invalid: {
     status: 403,
     meaning:

@@ -120,6 +120,51 @@ export type WebhookEndpointRecoverParams = Body<'recover_webhook_endpoint'>;
 /** An app the account can start a session on: its own, or one shared with your partner. */
 export type App = Schema<'App'>;
 export type AppListParams = Query<'list_apps'>;
+/** The app to register in the account, or a registered app's new values. */
+export type AppRegisterParams = Body<'register_app'>;
+
+/** One build-number counter of an app: the last number given out on a platform. */
+export type AppVersion = Schema<'AppVersion'>;
+export type AppVersionListParams = Query<'list_app_versions'>;
+export type AppVersionSetParams = Body<'set_app_version'>;
+
+/**
+ * A runnable binary of one of the account's own apps: an upload, or the file a cloud build of
+ * the account made.
+ */
+export type AppBuild = Schema<'AppBuild'>;
+/** The answer to deleting an app (`apps.del`). */
+export type AppDeleted = Schema<'AppDeleted'>;
+/** `confirm_signing_material_loss` for an app delete (its signing credentials go with it). */
+export type AppDeleteParams = Query<'delete_app'>;
+/** The answer to deleting an app build (`apps.builds.del`). */
+export type AppBuildDeleted = Schema<'AppBuildDeleted'>;
+/** The list's parameters but `app`, which is the method's first argument. */
+export type AppBuildListParams = Omit<Query<'list_app_builds'>, 'app'>;
+/**
+ * A runnable build's file for `apps.upload` and `apps.uploadBuild`: a `Blob` (a `File`, or
+ * `fs.openAsBlob(path)` on Node 20 so a large file is never read into memory) or its bytes.
+ * `filename` is the name the file is sent under: its ending (`.apk`, `.zip`, `.tar.gz`,
+ * `.tgz`, `.app`) is how the kind of build is told. A `File`'s own name is used when it has one.
+ */
+export interface AppFileParams {
+  file: Blob | Uint8Array;
+  filename?: string;
+  /** A note kept with the build, at most 1000 characters. */
+  note?: string;
+}
+/** A new app, or a new build of the account's app the binary or `external_app_key` names. */
+export interface AppUploadParams extends AppFileParams {
+  /** The app's name when the upload makes a new app; default the binary's own. */
+  name?: string;
+  /** Your own id of the app, as `apps.register` takes it. */
+  external_app_key?: string;
+}
+/** A new build of one of the account's own apps. */
+export interface AppBuildUploadParams extends AppFileParams {
+  /** The build's version; default the one the binary declares. */
+  version?: string;
+}
 
 /** An embed key of your partner on an app your organization shares with it. */
 export type EmbedKey = Schema<'PartnerEmbedKey'>;
@@ -159,9 +204,137 @@ export type SessionControlResult = Schema<'SessionControlOut'>;
 export type SessionLaunchAppParams = Body<'launch_app'>;
 /** The answer to `sessions.launchApp`. */
 export type SessionLaunchAppResult = Schema<'AppLaunchOut'>;
+/** The body of `sessions.install`: the app build and the launch parameters. */
+export type SessionInstallParams = Body<'install_build_into_session'>;
 export type SessionRunAgentToolParams = Body<'run_agent_tool'>;
 /** The answer to `sessions.runAgentTool`. */
 export type SessionRunAgentToolResult = Schema<'ToolResultOut'>;
+
+/** A Google Play key of the account (never the key file). */
+export type StoreKey = Schema<'StoreKey'>;
+export type StoreKeyListParams = Query<'list_play_keys'>;
+/** The answer to deleting a store key. */
+export type StoreKeyDeleted = Schema<'StoreKeyDeleted'>;
+/** What Google Play answered when VibeView signed in with a key (`playKeys.check`). */
+export type StoreKeyCheck = Schema<'StoreKeyCheck'>;
+/** A signing credential of the account (never a keystore file or a password). */
+export type SigningCredential = Schema<'SigningCredential'>;
+export type SigningCredentialListParams = Query<'list_signing_credentials'>;
+/** The answer to deleting a signing credential. */
+export type SigningCredentialDeleted = Schema<'SigningCredentialDeleted'>;
+export type SigningCredentialGenerateParams = Body<'generate_signing_credential'>;
+/** `confirm_signing_material_loss` for an upload over, or a delete of, a credential. */
+export type SigningCredentialChangeParams = Query<'delete_signing_credential'>;
+/**
+ * An Android upload keystore, its passwords and where to store it: the API's form members
+ * (`name`, `app`, `store_password`, `key_password`, `key_alias`, derived from its schema so
+ * they cannot drift), the file as bytes, and the query parameter.
+ */
+export type SigningCredentialUploadParams = Omit<Schema<'SigningCredentialUpload'>, 'file'> & {
+  /** The keystore file's content: a `Blob` (a `File`) or its bytes. At most 256 KB. */
+  file: Blob | Uint8Array;
+  /** `true` replaces a generated keystore that signed a build and was never exported. */
+  confirm_signing_material_loss?: boolean;
+};
+
+/** A build of the account. */
+export type Build = Schema<'Build'>;
+export type BuildListParams = Query<'list_builds'>;
+/** A build's log from an offset (secrets masked), and the offset to read on from. */
+export type BuildLog = Schema<'BuildLog'>;
+export type BuildLogParams = Query<'get_build_logs'>;
+/** The file a successful production build made, as a build describes it (`build.artifact`). */
+export type BuildArtifact = Schema<'BuildArtifact'>;
+/**
+ * A build's artifact as it downloads (`builds.downloadArtifact`): the body is a stream, read
+ * it once (pipe it to a file); `build.artifact.sha256` can verify it.
+ */
+export interface BuildArtifactDownload {
+  /** The file's bytes, as they arrive. */
+  readonly body: ReadableStream<Uint8Array>;
+  /** The file's size in bytes (`Content-Length`), or `null` when the answer gave none. */
+  readonly size: BuildArtifact['size'];
+  /** The answer's `Content-Type`, or `null`. */
+  readonly contentType: string | null;
+  /** The file name the API gave (`Content-Disposition`), or `null`. */
+  readonly filename: BuildArtifact['filename'] | null;
+  readonly lastResponse: LastResponse;
+}
+
+/** A store submission of one of the account's builds. */
+export type Submission = Schema<'Submission'>;
+export type SubmissionListParams = Query<'list_submissions'>;
+/** A submission of one of the account's builds to a Google Play track. */
+export type SubmissionCreateParams = Body<'create_submission'>;
+/** A submission's log from an offset, and the offset to read on from. */
+export type SubmissionLog = Schema<'SubmissionLog'>;
+export type SubmissionLogParams = Query<'get_submission_log'>;
+
+/** A Google Play service account's JSON key file, and the name to store it under. */
+export interface PlayKeyUploadParams {
+  /** The key file's content: a `Blob` (a `File`), its bytes, or its text. */
+  file: Blob | Uint8Array | string;
+  /** 1 to 256 characters; default `play`. An account key of this name is replaced. */
+  name?: string;
+}
+
+/** A build variable of the account (never its value; never a `secret`'s hint). */
+export type BuildVariable = Schema<'BuildVariable'>;
+export type BuildVariableListParams = Query<'list_build_env_vars'>;
+/** A build variable's value, set by name and scope (`buildVariables.set`). */
+export type BuildVariableSetParams = Body<'create_build_env_var'>;
+/** A build of one of the account's apps from a build template revision shared with you. */
+export type BuildCreateFromTemplateParams = Body<'create_build_from_template'>;
+/** The settings of a build's `submit`, as `builds.createFromTemplate` takes them. */
+type BuildSubmitSettings = NonNullable<BuildCreateFromTemplateParams['submit']>;
+/**
+ * A build of one of the account's apps from its own project (`builds.createFromSource`).
+ * `source` is the project as a gzip-compressed tar archive (the whole request at most 500 MB): a `Blob` (on
+ * Node 20 `fs.openAsBlob(path)`, so it is never read into memory) or its bytes, sent under
+ * `filename` (a `File`'s own name when it has one, else `source.tar.gz`). The other members
+ * are sent as form fields; `env` and `submit` as JSON.
+ */
+export interface BuildCreateFromSourceParams {
+  source: Blob | Uint8Array;
+  filename?: string;
+  /** One of the account's own apps (its id); the build's platform is the app's. */
+  app: string;
+  /** The command that builds the app, run at the archive's top level. */
+  command: string;
+  /** Where the command leaves the file, relative to the archive's top level. */
+  artifact_path: string;
+  /** `production` (a signed store file) or `simulator` (a new build of the app for sessions). */
+  distribution: 'production' | 'simulator';
+  /** The Node.js major version to build with, for example `"22"`. */
+  node?: string;
+  /** A build profile name. */
+  profile?: string;
+  /** `true`: the build gets the app's next build number. */
+  auto_increment?: boolean;
+  /** This build's time limit in seconds. */
+  time_limit_s?: number;
+  /** Values for this build only, by name; never returned. */
+  env?: Record<string, string>;
+  /** Send the build to Google Play once it succeeds (needs `submissions:write`). */
+  submit?: BuildSubmitSettings;
+}
+/** The form members of a build variable's file upload, as the API documents them. */
+type BuildVariableForm =
+  operations['create_build_env_var']['requestBody']['content']['multipart/form-data'];
+/** A build variable's file, set by name and scope (`buildVariables.upload`). */
+export type BuildVariableUploadParams = {
+  [K in 'name' | 'visibility']: NonNullable<BuildVariableForm[K]>;
+} & {
+  [K in 'app' | 'profile']?: NonNullable<BuildVariableForm[K]>;
+} & {
+  /** The file's content: a `Blob` (a `File`), its bytes, or its text. */
+  file: Blob | Uint8Array | string;
+  /** The file's name on the builder; default the `File`'s own name, else `name`. */
+  filename?: string;
+};
+export type BuildVariableUpdateParams = Body<'update_build_env_var'>;
+/** The answer to deleting a build variable. */
+export type BuildVariableDeleted = Schema<'BuildVariableDeleted'>;
 
 /** Whether collaboration is on for a session (never a credential). */
 export type CollabStatus = Schema<'CollabStatusOut'>;

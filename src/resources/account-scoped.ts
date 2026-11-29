@@ -8,7 +8,26 @@ import type {
   SessionRunAgentToolResult,
   APIResponse,
   App,
+  AppBuild,
+  AppBuildDeleted,
+  AppBuildListParams,
+  AppBuildUploadParams,
+  AppDeleted,
+  AppDeleteParams,
+  AppFileParams,
   AppListParams,
+  AppRegisterParams,
+  AppUploadParams,
+  AppVersion,
+  AppVersionListParams,
+  AppVersionSetParams,
+  Build,
+  BuildArtifactDownload,
+  BuildCreateFromSourceParams,
+  BuildCreateFromTemplateParams,
+  BuildListParams,
+  BuildLog,
+  BuildLogParams,
   CollabCredential,
   CollabStatus,
   CollabUpdateParams,
@@ -20,14 +39,38 @@ import type {
   SessionControlResult,
   SessionCreated,
   SessionCreateParams,
+  SessionInstallParams,
   SessionLaunchAppParams,
   SessionLaunchAppResult,
   SessionListParams,
   SessionPresence,
   SessionRunAgentToolParams,
+  PlayKeyUploadParams,
+  SigningCredential,
+  SigningCredentialChangeParams,
+  SigningCredentialDeleted,
+  SigningCredentialGenerateParams,
+  SigningCredentialListParams,
+  SigningCredentialUploadParams,
+  StoreKey,
+  StoreKeyCheck,
+  StoreKeyDeleted,
+  StoreKeyListParams,
+  Submission,
+  SubmissionCreateParams,
+  SubmissionListParams,
+  SubmissionLog,
+  SubmissionLogParams,
   UsageList,
   UsageListParams,
+  BuildVariable,
+  BuildVariableDeleted,
+  BuildVariableListParams,
+  BuildVariableSetParams,
+  BuildVariableUpdateParams,
+  BuildVariableUploadParams,
 } from '../types';
+import { VibeViewError } from '../errors';
 
 /** The devices a session can be started on. */
 export class DevicePoolsResource {
@@ -44,11 +87,8 @@ export class DevicePoolsResource {
   }
 }
 
-/**
- * The apps the account can start a session on (scope `apps:read`): its own, and the apps
- * your organization shares with your partner (`access: 'shared'`).
- */
-export class AppsResource {
+/** The build-number counters of one of the account's own apps (`builds:read` / `builds:write`). */
+export class AppVersionsResource {
   readonly #t: Transport;
 
   /** @internal Built by `new VibeView()` only. */
@@ -56,7 +96,103 @@ export class AppsResource {
     this.#t = ownTransport(transport);
   }
 
-  /** Lists the apps the account can use, newest first. */
+  /**
+   * Lists the app's counters, one per platform, by platform. An app the account does not own
+   * (another account's, or one shared with your partner) is `404 app_not_found`.
+   */
+  list(
+    app: string,
+    params?: AppVersionListParams,
+    options?: RequestOptions,
+  ): PagePromise<List<AppVersion>> {
+    return this.#t.list(OPERATIONS.list_app_versions, {
+      path: { app_id: app },
+      query: params,
+      options,
+    });
+  }
+
+  /**
+   * Sets one counter: the app's next automatically numbered build on that platform gets
+   * `build_number` plus one (0 starts it over). Never retried by the client: a repeat writes
+   * the value again even when a build took a number in between, which would give that number
+   * out twice. After a failure, read the counters before you set again.
+   */
+  set(
+    app: string,
+    platform: string,
+    body: AppVersionSetParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<AppVersion>> {
+    return this.#t.request(OPERATIONS.set_app_version, {
+      path: { app_id: app, platform },
+      body,
+      options,
+    });
+  }
+}
+
+/**
+ * The builds of the account's own apps (scope `apps:read`): the files a session can run, each
+ * an upload or the file a cloud build of the account made. An app shared with your partner has
+ * none here: its builds are your organization's.
+ */
+export class AppBuildsResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /**
+   * Lists one of the account's own apps' builds, in the order they were first added, newest
+   * first. An app the account does not
+   * own (another account's, or one shared with your partner) is `404 app_not_found`.
+   */
+  list(
+    app: string,
+    params?: AppBuildListParams,
+    options?: RequestOptions,
+  ): PagePromise<List<AppBuild>> {
+    return this.#t.list(OPERATIONS.list_app_builds, { query: { ...params, app }, options });
+  }
+
+  /** One build of the account's own apps; any other id is `404 app_build_not_found`. */
+  retrieve(appBuild: string, options?: RequestOptions): Promise<APIResponse<AppBuild>> {
+    return this.#t.request(OPERATIONS.get_app_build, { path: { public_id: appBuild }, options });
+  }
+
+  /**
+   * Deletes one build of the account's own apps and its file (scope `apps:write`). The
+   * account's live sessions running it end `app_unavailable` (each sends `session.ended`).
+   * Any other id, or one already deleted, is `404 app_build_not_found`.
+   */
+  del(appBuild: string, options?: RequestOptions): Promise<APIResponse<AppBuildDeleted>> {
+    return this.#t.request(OPERATIONS.delete_app_build, { path: { public_id: appBuild }, options });
+  }
+}
+
+/**
+ * The apps the account can start a session on (scope `apps:read`): its own, and the apps
+ * your organization shares with your partner (`access: 'shared'`).
+ */
+export class AppsResource {
+  readonly #t: Transport;
+  readonly versions: AppVersionsResource;
+  readonly builds: AppBuildsResource;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+    this.versions = new AppVersionsResource(transport);
+    this.builds = new AppBuildsResource(transport);
+  }
+
+  /**
+   * Lists the apps the account can use, newest first. With `external_app_key`, only the
+   * account's own apps registered with that key (one per platform).
+   */
   list(params?: AppListParams, options?: RequestOptions): PagePromise<List<App>> {
     return this.#t.list(OPERATIONS.list_apps, { query: params, options });
   }
@@ -65,6 +201,146 @@ export class AppsResource {
   retrieve(app: string, options?: RequestOptions): Promise<APIResponse<App>> {
     return this.#t.request(OPERATIONS.get_app, { path: { app_id: app }, options });
   }
+
+  /**
+   * Registers an app of the account without uploading a binary (scope `apps:write`), so its
+   * first build can be made in VibeView: `key` is your own id of the app, `platform` `android`
+   * or `androidtv`. One app per key and platform: a repeat is that app with the new `name`
+   * and `package_name` (the first registration answers 201, a repeat 200; read
+   * `lastResponse.status`). The package can change only while the app has no stored binary (an
+   * upload or a build's output), no build in progress and no successful production build;
+   * otherwise `409 package_name_locked`. `initial_build_number` raises the app's build-number
+   * counter so its next automatically numbered build gets at least that number.
+   */
+  register(
+    key: string,
+    platform: string,
+    body: AppRegisterParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<App>> {
+    return this.#t.request(OPERATIONS.register_app, {
+      path: { key, platform },
+      body,
+      options,
+    });
+  }
+
+  /**
+   * Uploads a runnable build (scope `apps:write`): a new app, or a new build of the account's
+   * app the binary names (by `external_app_key` when given, else by its package on its
+   * platform). Answers the `AppBuild` (`201`; its `app` is the app's id); the same file
+   * already stored answers that app build (`200`; read `lastResponse.status`). Accepted: an
+   * Android or Android TV `.apk`, an iOS or Apple TV simulator build (a zipped `.app`), at
+   * most 500 MB. Sent with an `Idempotency-Key`; `timeoutMs` defaults to 10 minutes here.
+   */
+  upload(params: AppUploadParams, options?: RequestOptions): Promise<APIResponse<AppBuild>> {
+    const form = appFileForm(params);
+    if (form instanceof VibeViewError) return Promise.reject(form);
+    if (params.name !== undefined) form.append('name', params.name);
+    if (params.external_app_key !== undefined)
+      form.append('external_app_key', params.external_app_key);
+    return this.#t.request(OPERATIONS.upload_app, { form, options: uploadOptions(options) });
+  }
+
+  /**
+   * Uploads a new build of one of the account's own apps (scope `apps:write`); its package
+   * must be the app's (`409 package_mismatch`). Answers the `AppBuild` (`201`, or `200` for
+   * the same file and version already stored). Sent with an `Idempotency-Key`; `timeoutMs`
+   * defaults to 10 minutes here.
+   */
+  uploadBuild(
+    app: string,
+    params: AppBuildUploadParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<AppBuild>> {
+    const form = appFileForm(params);
+    if (form instanceof VibeViewError) return Promise.reject(form);
+    if (params.version !== undefined) form.append('version', params.version);
+    return this.#t.request(OPERATIONS.upload_build, {
+      path: { app_id: app },
+      form,
+      options: uploadOptions(options),
+    });
+  }
+
+  /**
+   * Deletes one of the account's own apps with its app builds and their files, build numbers,
+   * build variables set on the app, saved store defaults and signing credentials (scope
+   * `apps:write`). Its finished cloud builds keep their records and stored output, which
+   * counts toward storage until retention. The account's live sessions on it end
+   * `app_unavailable` (each sends `session.ended`). While a cloud build of the app is queued
+   * or running, a submission of one of its builds has not finished, or an automatic
+   * submission is still to be sent, `409 app_in_use`. A generated keystore
+   * never exported is `409 signing_material_not_exported` unless
+   * `confirm_signing_material_loss: true`. An app already deleted is `404 app_not_found`.
+   */
+  del(
+    app: string,
+    params?: AppDeleteParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<AppDeleted>> {
+    return this.#t.request(OPERATIONS.delete_app, {
+      path: { app_id: app },
+      query: params,
+      options,
+    });
+  }
+}
+
+/** How long `sessions.install` waits by default (the call can take up to about five and a half minutes). */
+const INSTALL_TIMEOUT_MS = 7 * 60 * 1000;
+
+/** How long an app upload may take by default (a build is up to 500 MB). */
+const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** `options` with the uploads' own default `timeoutMs` when the call sets none. */
+function uploadOptions(options?: RequestOptions): RequestOptions {
+  return { ...options, timeoutMs: options?.timeoutMs ?? UPLOAD_TIMEOUT_MS };
+}
+
+/** The form of an app upload's file and note, or the error a bad file or name is. */
+function appFileForm(params: AppFileParams): FormData | VibeViewError {
+  const file = params?.file;
+  let blob: Blob;
+  if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+  else if (file instanceof Uint8Array) blob = new Blob([file]);
+  else return new VibeViewError('The file option must be a Blob or a Uint8Array.');
+  const own = (file as { name?: unknown }).name;
+  const filename = params.filename ?? (typeof own === 'string' && own !== '' ? own : undefined);
+  if (filename === undefined)
+    return new VibeViewError(
+      'Give the filename option (for example app.apk): its ending tells the kind of build.',
+    );
+  const form = new FormData();
+  if (params.note !== undefined) form.append('note', params.note);
+  form.append('file', blob, filename);
+  return form;
+}
+
+/** The form of a build from a source, or the error a bad archive option is. */
+function sourceForm(params: BuildCreateFromSourceParams): FormData | VibeViewError {
+  const file = params?.source;
+  let blob: Blob;
+  if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+  else if (file instanceof Uint8Array) blob = new Blob([file]);
+  else return new VibeViewError('The source option must be a Blob or a Uint8Array.');
+  const own = (file as { name?: unknown }).name;
+  const filename =
+    params.filename ?? (typeof own === 'string' && own !== '' ? own : 'source.tar.gz');
+  const form = new FormData();
+  form.append('app', params.app);
+  form.append('command', params.command);
+  form.append('artifact_path', params.artifact_path);
+  form.append('distribution', params.distribution);
+  if (params.node !== undefined) form.append('node', params.node);
+  if (params.profile !== undefined) form.append('profile', params.profile);
+  if (params.auto_increment !== undefined)
+    form.append('auto_increment', params.auto_increment ? 'true' : 'false');
+  if (params.time_limit_s !== undefined) form.append('time_limit_s', String(params.time_limit_s));
+  if (params.env !== undefined) form.append('env', JSON.stringify(params.env));
+  if (params.submit !== undefined) form.append('submit', JSON.stringify(params.submit));
+  form.append('source', blob, filename);
+  return form;
 }
 
 /** The account's usage records (scope `usage:read`). */
@@ -208,6 +484,30 @@ export class SessionsResource {
     return this.#t.request(OPERATIONS.launch_app, { path: { session_id: session }, body, options });
   }
 
+  /**
+   * Installs a build of the session's app into its device and opens it (the app restarts),
+   * then answers the session: its `installed_build` is the build installed last. Only a build
+   * of the session's own app, on every session (another is `409 app_not_in_session`); one
+   * install at a time per session (`409 session_not_ready` while one runs). A failed install
+   * (`422 install_failed`) leaves the session on its previous build when the device can still
+   * show it, else the session ends; one that does not finish in time (`504 install_timeout`)
+   * ends the session; one that could not reach the device (`503 device_unreachable`) leaves it
+   * on its previous build. Not idempotent: never retried;
+   * read the session's `installed_build` before you send it again. `timeoutMs` defaults to 7
+   * minutes here (the call itself can take up to about five and a half).
+   */
+  install(
+    session: string,
+    body: SessionInstallParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Session>> {
+    return this.#t.request(OPERATIONS.install_build_into_session, {
+      path: { session_id: session },
+      body,
+      options: { ...options, timeoutMs: options?.timeoutMs ?? INSTALL_TIMEOUT_MS },
+    });
+  }
+
   /** Runs one agent tool on the device. Not idempotent: never retried. */
   runAgentTool(
     session: string,
@@ -217,6 +517,401 @@ export class SessionsResource {
     return this.#t.request(OPERATIONS.run_agent_tool, {
       path: { session_id: session },
       body,
+      options,
+    });
+  }
+}
+
+/**
+ * The account's Google Play keys (scopes `store_keys:metadata` to list, `store_keys:write`
+ * to upload, delete and check). The key file is never returned.
+ */
+export class PlayKeysResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists the account's Google Play keys, newest first. */
+  list(params?: StoreKeyListParams, options?: RequestOptions): PagePromise<List<StoreKey>> {
+    return this.#t.list(OPERATIONS.list_play_keys, { query: params, options });
+  }
+
+  /**
+   * Uploads a service account's JSON key file under `name` (default `play`). An upload under
+   * a name the account already has replaces that key's file (the same id, answered `200`); a
+   * new name answers `201`. A file that is not a service account's JSON key, or is over
+   * 256 KB, answers `422 store_key_invalid`.
+   */
+  upload(params: PlayKeyUploadParams, options?: RequestOptions): Promise<APIResponse<StoreKey>> {
+    const file = params?.file;
+    let blob: Blob;
+    if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+    else if (typeof file === 'string' || file instanceof Uint8Array)
+      blob = new Blob([file], { type: 'application/json' });
+    else
+      return Promise.reject(
+        new VibeViewError('The file option must be a Blob, a Uint8Array or a string.'),
+      );
+    const form = new FormData();
+    if (params.name !== undefined) form.append('name', params.name);
+    form.append('file', blob, 'service-account.json');
+    return this.#t.request(OPERATIONS.add_play_key, { form, options });
+  }
+
+  /** Deletes one of the account's Google Play keys. */
+  del(key: string, options?: RequestOptions): Promise<APIResponse<StoreKeyDeleted>> {
+    return this.#t.request(OPERATIONS.delete_play_key, { path: { public_id: key }, options });
+  }
+
+  /** Signs in to Google Play with the key, now, and returns what Google answered. */
+  check(key: string, options?: RequestOptions): Promise<APIResponse<StoreKeyCheck>> {
+    return this.#t.request(OPERATIONS.test_play_key, { path: { public_id: key }, options });
+  }
+}
+
+/** The file name in a `Content-Disposition` header (its `filename*` UTF-8 form first). */
+function dispositionFilename(header: string | undefined): string | null {
+  if (header === undefined) return null;
+  const extended = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (extended?.[1] !== undefined) {
+    try {
+      return decodeURIComponent(extended[1].trim());
+    } catch {
+      // A malformed form falls back to the plain one.
+    }
+  }
+  return (
+    /filename="([^"]*)"/i.exec(header)?.[1] ?? /filename=([^;]+)/i.exec(header)?.[1]?.trim() ?? null
+  );
+}
+
+/** A `Content-Length` header as a number of bytes, or `null`. */
+function contentLength(header: string | undefined): number | null {
+  if (header === undefined || !/^\d+$/.test(header.trim())) return null;
+  const n = Number(header);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/**
+ * The account's builds: start one from a build template, read them, their logs and their
+ * artifacts, and cancel one.
+ */
+export class BuildsResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /**
+   * Queues a build of one of the account's own apps (`app`) from a revision of a build
+   * template shared with you (`source`), and returns it, `queued`. `env` gives values for
+   * names the revision declares, for this build only; they are never returned. `submit`
+   * sends the build to Google Play once it succeeds (needs `submissions:write`). Sent with an
+   * `Idempotency-Key` (yours, or one the client makes), so a retry never queues a second
+   * build.
+   */
+  createFromTemplate(
+    params: BuildCreateFromTemplateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Build>> {
+    return this.#t.request(OPERATIONS.create_build_from_template, { body: params, options });
+  }
+
+  /**
+   * Queues a build of one of the account's own apps (`app`) from its own project, sent as
+   * `source` (a gzip-compressed tar archive; the whole request at most 500 MB), and returns it, `queued`, its
+   * `source` `{ type: 'upload' }`. `command` runs at the archive's top level and leaves its
+   * file at `artifact_path`; `distribution` `production` is signed with the account's keystore,
+   * `simulator` becomes a new build of the app. The account's and the app's variables apply,
+   * `env` adds values for this build only (never returned). `submit` sends the build to Google
+   * Play once it succeeds (needs `submissions:write`). The archive is removed once the build
+   * ends. Sent with an `Idempotency-Key`, so a retry never queues a second build; `timeoutMs`
+   * defaults to 10 minutes here.
+   */
+  createFromSource(
+    params: BuildCreateFromSourceParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Build>> {
+    const form = sourceForm(params);
+    if (form instanceof VibeViewError) return Promise.reject(form);
+    return this.#t.request(OPERATIONS.create_build_from_source, {
+      form,
+      options: uploadOptions(options),
+    });
+  }
+
+  /** Lists the account's builds, newest first (`app` and `status` filter them). */
+  list(params?: BuildListParams, options?: RequestOptions): PagePromise<List<Build>> {
+    return this.#t.list(OPERATIONS.list_builds, { query: params, options });
+  }
+
+  /** Retrieves one of the account's builds. */
+  retrieve(build: string, options?: RequestOptions): Promise<APIResponse<Build>> {
+    return this.#t.request(OPERATIONS.get_build, { path: { public_id: build }, options });
+  }
+
+  /**
+   * Reads a build's log from `offset` (in characters; default 0), every secret value
+   * masked. Read on from the answer's `offset` while its `status` is `queued` or `running`.
+   */
+  logs(
+    build: string,
+    params?: BuildLogParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<BuildLog>> {
+    return this.#t.request(OPERATIONS.get_build_logs, {
+      path: { public_id: build },
+      query: params,
+      options,
+    });
+  }
+
+  /**
+   * Downloads the file a successful production build made, as a stream: it resolves as soon
+   * as the answer starts (`timeoutMs` bounds only that wait; the body then takes as long as
+   * it needs), with its `size`, `contentType` and `filename`. Read `body` once, for example
+   * piped to a file. The call's `signal` stops the stream. It is retried only before a
+   * successful answer starts. A build still queued or running answers
+   * `409 build_not_finished`; one with nothing to download `410 artifact_unavailable`.
+   */
+  async downloadArtifact(build: string, options?: RequestOptions): Promise<BuildArtifactDownload> {
+    const { body, meta } = await this.#t.stream(OPERATIONS.get_build_artifact, {
+      path: { public_id: build },
+      options,
+    });
+    return {
+      body,
+      size: contentLength(meta.headers['content-length']),
+      contentType: meta.headers['content-type'] ?? null,
+      filename: dispositionFilename(meta.headers['content-disposition']),
+      lastResponse: meta,
+    };
+  }
+
+  /**
+   * Cancels a queued or running build and returns it, `cancelled`. A build already
+   * cancelled is returned unchanged; one that ended otherwise answers
+   * `409 build_not_cancellable`.
+   */
+  cancel(build: string, options?: RequestOptions): Promise<APIResponse<Build>> {
+    return this.#t.request(OPERATIONS.cancel_build, { path: { public_id: build }, options });
+  }
+}
+
+/**
+ * The account's store submissions: each one sends a build of the account to a store (Google
+ * Play today). Scope `submissions:write` to send one, `submissions:read` to read them.
+ */
+export class SubmissionsResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /**
+   * Sends one of the account's builds (`build`: a succeeded production Android or Android TV
+   * build) to a Google Play `track`, uploaded with the account's own Google Play key (the one
+   * named `play_key`, else its only key, or the one named `play`), and returns the
+   * submission, `queued`. Sent with an `Idempotency-Key` (yours, or one the client makes), so
+   * a retry never uploads twice. An account of a test partner submits to `internal` only.
+   */
+  create(
+    params: SubmissionCreateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Submission>> {
+    return this.#t.request(OPERATIONS.create_submission, { body: params, options });
+  }
+
+  /** Lists the account's submissions, newest first (`build` and `app` filter them). */
+  list(params?: SubmissionListParams, options?: RequestOptions): PagePromise<List<Submission>> {
+    return this.#t.list(OPERATIONS.list_submissions, { query: params, options });
+  }
+
+  /** Retrieves one of the account's submissions. */
+  retrieve(submission: string, options?: RequestOptions): Promise<APIResponse<Submission>> {
+    return this.#t.request(OPERATIONS.get_submission, { path: { public_id: submission }, options });
+  }
+
+  /**
+   * Reads a submission's log from `offset` (in characters; default 0). Read on from the
+   * answer's `offset` while its `status` is `queued` or `running`.
+   */
+  log(
+    submission: string,
+    params?: SubmissionLogParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<SubmissionLog>> {
+    return this.#t.request(OPERATIONS.get_submission_log, {
+      path: { public_id: submission },
+      query: params,
+      options,
+    });
+  }
+}
+
+/**
+ * The account's signing credentials (scopes `signing:metadata` to list, `signing:write` to
+ * upload, generate and delete): Android upload keystores. A keystore file or its passwords
+ * are never returned.
+ */
+export class SigningCredentialsResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists the account's signing credentials, newest first. */
+  list(
+    params?: SigningCredentialListParams,
+    options?: RequestOptions,
+  ): PagePromise<List<SigningCredential>> {
+    return this.#t.list(OPERATIONS.list_signing_credentials, { query: params, options });
+  }
+
+  /**
+   * Uploads an Android upload keystore and its passwords under `name`, for one of the
+   * account's own apps (`app`) or for every app of the account. An upload under a name the
+   * scope already has replaces that keystore (the same id, answered `200`); a new name
+   * answers `201`. A refused password or file answers `422 signing_credential_invalid`.
+   */
+  upload(
+    params: SigningCredentialUploadParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<SigningCredential>> {
+    const file = params?.file;
+    let blob: Blob;
+    if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+    else if (file instanceof Uint8Array)
+      blob = new Blob([file], { type: 'application/octet-stream' });
+    else
+      return Promise.reject(new VibeViewError('The file option must be a Blob or a Uint8Array.'));
+    const form = new FormData();
+    form.append('name', params.name);
+    if (params.app !== undefined && params.app !== null) form.append('app', params.app);
+    form.append('store_password', params.store_password);
+    form.append('key_password', params.key_password);
+    form.append('key_alias', params.key_alias);
+    form.append('file', blob, 'upload-keystore.p12');
+    const query =
+      params.confirm_signing_material_loss === undefined
+        ? undefined
+        : { confirm_signing_material_loss: params.confirm_signing_material_loss };
+    return this.#t.request(OPERATIONS.create_signing_credential, { form, query, options });
+  }
+
+  /**
+   * VibeView makes a new Android upload keystore for the account. The answer is its
+   * metadata only: the keystore and its passwords are never returned to your server. A name
+   * the scope already has answers `409 signing_credential_exists` (not retried); while another
+   * request is creating that name, `409 signing_credential_busy` is retried after
+   * `Retry-After`. The client sends an `Idempotency-Key`, so a retry never makes a second
+   * keystore.
+   */
+  generate(
+    params: SigningCredentialGenerateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<SigningCredential>> {
+    return this.#t.request(OPERATIONS.generate_signing_credential, { body: params, options });
+  }
+
+  /** Deletes one of the account's signing credentials. */
+  del(
+    credential: string,
+    params?: SigningCredentialChangeParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<SigningCredentialDeleted>> {
+    return this.#t.request(OPERATIONS.delete_signing_credential, {
+      path: { cred_id: credential },
+      query: params,
+      options,
+    });
+  }
+}
+
+/**
+ * The account's build variables (scopes `builds:read` to list, `builds:write` to set, edit
+ * and delete). A value is never returned, and neither is a `secret`'s hint.
+ */
+export class BuildVariablesResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists the account's build variables, newest first; with `app`, only that app's. */
+  list(
+    params?: BuildVariableListParams,
+    options?: RequestOptions,
+  ): PagePromise<List<BuildVariable>> {
+    return this.#t.list(OPERATIONS.list_build_env_vars, { query: params, options });
+  }
+
+  /**
+   * Sets a variable's value by name and scope (the account, or `app`; every profile, or
+   * `profile`). A name the scope already has is replaced (the same id, answered `200`); a
+   * new name answers `201`.
+   */
+  set(
+    params: BuildVariableSetParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<BuildVariable>> {
+    return this.#t.request(OPERATIONS.create_build_env_var, { body: params, options });
+  }
+
+  /**
+   * Sets a file variable by name and scope, sent as `multipart/form-data`: at most 64 KB for
+   * a variable of the whole account, 5 MB for one set on an app.
+   */
+  upload(
+    params: BuildVariableUploadParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<BuildVariable>> {
+    const file = params?.file;
+    let blob: Blob;
+    if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+    else if (typeof file === 'string' || file instanceof Uint8Array) blob = new Blob([file]);
+    else
+      return Promise.reject(
+        new VibeViewError('The file option must be a Blob, a Uint8Array or a string.'),
+      );
+    const ownName = typeof File !== 'undefined' && file instanceof File ? file.name : undefined;
+    const form = new FormData();
+    form.append('name', params.name);
+    form.append('visibility', params.visibility);
+    if (params.app !== undefined) form.append('app', params.app);
+    if (params.profile !== undefined) form.append('profile', params.profile);
+    form.append('file', blob, params.filename ?? ownName ?? params.name);
+    return this.#t.request(OPERATIONS.create_build_env_var, { form, options });
+  }
+
+  /** Changes a variable's value and/or visibility (a file cannot be edited). */
+  update(
+    variable: string,
+    params: BuildVariableUpdateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<BuildVariable>> {
+    return this.#t.request(OPERATIONS.update_build_env_var, {
+      path: { var_id: variable },
+      body: params,
+      options,
+    });
+  }
+
+  /** Deletes one of the account's build variables. */
+  del(variable: string, options?: RequestOptions): Promise<APIResponse<BuildVariableDeleted>> {
+    return this.#t.request(OPERATIONS.delete_build_env_var, {
+      path: { var_id: variable },
       options,
     });
   }

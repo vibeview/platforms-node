@@ -120,6 +120,21 @@ export const OPERATIONS = {
   list_device_pools: op('list_device_pools', 'GET', '/devices/pools', inAccount),
   list_apps: op('list_apps', 'GET', '/apps/', { ...inAccount, paginated: true }),
   get_app: op('get_app', 'GET', '/apps/{app_id}', inAccount),
+  register_app: op('register_app', 'PUT', '/apps/by-external-key/{key}/{platform}', {
+    ...inAccount,
+    ...keyed,
+  }),
+  list_app_versions: op('list_app_versions', 'GET', '/apps/{app_id}/versions', {
+    ...inAccount,
+    paginated: true,
+  }),
+  set_app_version: op('set_app_version', 'PUT', '/apps/{app_id}/versions/{platform}', inAccount),
+  list_app_builds: op('list_app_builds', 'GET', '/app-builds', { ...inAccount, paginated: true }),
+  get_app_build: op('get_app_build', 'GET', '/app-builds/{public_id}', inAccount),
+  upload_app: op('upload_app', 'POST', '/apps/upload', { ...inAccount, ...keyed }),
+  upload_build: op('upload_build', 'POST', '/apps/{app_id}/builds', { ...inAccount, ...keyed }),
+  delete_app: op('delete_app', 'DELETE', '/apps/{app_id}', inAccount),
+  delete_app_build: op('delete_app_build', 'DELETE', '/app-builds/{public_id}', inAccount),
   list_account_usage: op('list_account_usage', 'GET', '/usage', { ...inAccount, paginated: true }),
   list_sessions: op('list_sessions', 'GET', '/sessions/', { ...inAccount, paginated: true }),
   create_session: op('create_session', 'POST', '/sessions/', { ...inAccount, ...keyed }),
@@ -138,10 +153,95 @@ export const OPERATIONS = {
   ),
   control_session: op('control_session', 'POST', '/sessions/{session_id}/control', inAccount),
   launch_app: op('launch_app', 'POST', '/sessions/{session_id}/launch-app', inAccount),
+  install_build_into_session: op(
+    'install_build_into_session',
+    'POST',
+    '/sessions/{session_id}/install',
+    inAccount,
+  ),
   run_agent_tool: op('run_agent_tool', 'POST', '/sessions/{session_id}/agent/tools', inAccount),
   get_collab_status: op('get_collab_status', 'GET', '/sessions/{session_id}/collab', inAccount),
   update_collab: op('update_collab', 'PUT', '/sessions/{session_id}/collab', {
     ...inAccount,
     ...keyed,
   }),
+  list_play_keys: op('list_play_keys', 'GET', '/signing-credentials/play-keys', {
+    ...inAccount,
+    paginated: true,
+  }),
+  add_play_key: op('add_play_key', 'POST', '/signing-credentials/play-keys', {
+    ...inAccount,
+    ...keyed,
+  }),
+  delete_play_key: op(
+    'delete_play_key',
+    'DELETE',
+    '/signing-credentials/play-keys/{public_id}',
+    inAccount,
+  ),
+  test_play_key: op(
+    'test_play_key',
+    'POST',
+    '/signing-credentials/play-keys/{public_id}/test',
+    // "a store key check … changes nothing but the key's last_used_at, so repeating it is
+    // harmless" (the errors page).
+    { ...inAccount, harmlessRepeat: true },
+  ),
+  list_builds: op('list_builds', 'GET', '/builds/', { ...inAccount, paginated: true }),
+  get_build: op('get_build', 'GET', '/builds/{public_id}', inAccount),
+  create_build_from_template: op('create_build_from_template', 'POST', '/builds/from-template', {
+    ...inAccount,
+    ...keyed,
+  }),
+  create_build_from_source: op('create_build_from_source', 'POST', '/builds/from-source', {
+    ...inAccount,
+    ...keyed,
+  }),
+  get_build_logs: op('get_build_logs', 'GET', '/builds/{public_id}/logs', inAccount),
+  get_build_artifact: op('get_build_artifact', 'GET', '/builds/{public_id}/artifact', inAccount),
+  cancel_build: op(
+    'cancel_build',
+    'POST',
+    '/builds/{public_id}/cancel',
+    // "…/cancel on a build that is already cancelled returns it unchanged, so repeating it
+    // is harmless" (the errors page).
+    { ...inAccount, harmlessRepeat: true },
+  ),
+  list_submissions: op('list_submissions', 'GET', '/submissions', {
+    ...inAccount,
+    paginated: true,
+  }),
+  create_submission: op('create_submission', 'POST', '/submissions', { ...inAccount, ...keyed }),
+  get_submission: op('get_submission', 'GET', '/submissions/{public_id}', inAccount),
+  get_submission_log: op('get_submission_log', 'GET', '/submissions/{public_id}/log', inAccount),
+  list_signing_credentials: op('list_signing_credentials', 'GET', '/signing-credentials/', {
+    ...inAccount,
+    paginated: true,
+  }),
+  create_signing_credential: op('create_signing_credential', 'POST', '/signing-credentials/', {
+    ...inAccount,
+    ...keyed,
+  }),
+  generate_signing_credential: op(
+    'generate_signing_credential',
+    'POST',
+    '/signing-credentials/generate',
+    { ...inAccount, ...keyed },
+  ),
+  delete_signing_credential: op(
+    'delete_signing_credential',
+    'DELETE',
+    '/signing-credentials/{cred_id}',
+    inAccount,
+  ),
+  list_build_env_vars: op('list_build_env_vars', 'GET', '/build-env/', {
+    ...inAccount,
+    paginated: true,
+  }),
+  create_build_env_var: op('create_build_env_var', 'POST', '/build-env/', {
+    ...inAccount,
+    ...keyed,
+  }),
+  update_build_env_var: op('update_build_env_var', 'PATCH', '/build-env/{var_id}', inAccount),
+  delete_build_env_var: op('delete_build_env_var', 'DELETE', '/build-env/{var_id}', inAccount),
 } as const satisfies { [K in OperationId]: Operation & { id: K } };

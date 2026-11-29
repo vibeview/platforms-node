@@ -40,9 +40,15 @@ export class EmbedKeysResource extends VibeView {}
 export class WebhookDeliveriesResource extends VibeView {}
 export class DevicePoolsResource extends VibeView {}
 export class AppsResource extends VibeView {}
+export class AppVersionsResource extends VibeView {}
 export class UsageResource extends VibeView {}
 export class SessionsResource extends VibeView {}
 export class CollabResource extends VibeView {}
+export class PlayKeysResource extends VibeView {}
+export class SigningCredentialsResource extends VibeView {}
+export class BuildVariablesResource extends VibeView {}
+export class BuildsResource extends VibeView {}
+export class SubmissionsResource extends VibeView {}
 export function signVisitorToken(): never {
   refuse();
 }

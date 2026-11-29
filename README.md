@@ -130,18 +130,131 @@ await vibeview.accounts.update(account.id, {
 });
 ```
 
+Extra build minutes work the same way, beyond `build_minutes_per_month`: send `build_minutes`
+(alone or beside `streaming_minutes`, in which case both are added or neither is), and read what
+is left in `extra.build_minutes`. A build that ran past them counts its minutes over the limit.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const account = await vibeview.accounts.addExtraMinutes('org_95aa9b33d49e3752', {
+  build_minutes: 60,
+});
+console.log(account.extra.build_minutes);
+
+// Cap one account's builds below your contract's build_time_limit_s (null: back to it).
+await vibeview.accounts.update(account.id, { limits: { build_time_limit_s: 1200 } });
+```
+
+## Register an app
+
+Give an account an app of its own without uploading a binary, so its first build can be made in
+VibeView. `key` is your own id of the app; `platform` is `android` or `androidtv`. One app per
+key and platform: the first registration answers 201 (and sends `app.registered`), a repeat
+answers 200 with the same app, its `name` and `package_name` set to the new values. The package
+can change only while the app has no stored binary (an upload or a build's output), no build in
+progress and no successful production build; otherwise `409 package_name_locked`.
+For an app already in the store, `initial_build_number` raises the app's build-number counter
+so its next automatically numbered build gets at least that number.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_95aa9b33d49e3752',
+);
+const app = await customer.apps.register('shop-42', 'android', {
+  package_name: 'com.example.shop42',
+  name: 'Shop 42',
+  initial_build_number: 100000042,
+});
+console.log(app.id, app.lastResponse.status === 201 ? 'registered' : 'already registered');
+
+const [same] = (await customer.apps.list({ external_app_key: 'shop-42' })).data;
+const versions = await customer.apps.versions.list(app.id);
+await customer.apps.versions.set(app.id, 'android', { build_number: 100000050 });
+console.log(same?.id, versions.data.length);
+```
+
+## Upload an app
+
+`apps.upload` stores a runnable build in the account: an Android or Android TV `.apk`, or an iOS
+or Apple TV simulator build (a zipped `.app`), at most 500 MB. The binary decides the app: a new
+one, or a new build of the account's app of its package, or of the app your `external_app_key`
+names (a registered app gets its first build). `apps.uploadBuild` adds a build to one of the
+account's own apps. Both answer the app build: `201` for a new file, `200` when the same file is
+already stored (`lastResponse.status`). A new file also sends `app.uploaded`. On Node 20,
+`fs.openAsBlob` hands the file over without reading it into memory first; these two calls wait
+up to 10 minutes by default (`timeoutMs` changes it).
+
+```ts
+import { openAsBlob } from 'node:fs';
+import { VibeView } from '@vibeview/platforms';
+
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_95aa9b33d49e3752',
+);
+const file = await openAsBlob('build/app-release.apk');
+const uploaded = await customer.apps.upload({
+  file,
+  filename: 'app-release.apk',
+  external_app_key: 'shop-42',
+});
+console.log(
+  uploaded.app,
+  uploaded.id,
+  uploaded.lastResponse.status === 201 ? 'stored' : 'already stored',
+);
+
+const next = await customer.apps.uploadBuild(uploaded.app, {
+  file: await openAsBlob('build/app-release-2.apk'),
+  filename: 'app-release-2.apk',
+  note: 'nightly',
+});
+console.log(next.runnable);
+```
+
+## Delete an app
+
+`apps.del` deletes one of the account's own apps with its app builds and their files;
+`apps.builds.del` deletes one app build. The account's live sessions on the app, or running that
+build, end `app_unavailable` in the same request.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_b4cc224dfd904062',
+);
+
+await customer.apps.builds.del('m4t8w2kq9dxa');
+const gone = await customer.apps.del('Hq7tWc2xLp');
+console.log(gone.deleted);
+```
+
+An app with a cloud build in progress, or a store submission that has not finished, is
+`409 app_in_use`: wait for it, or cancel the build. A keystore VibeView generated for the app that
+signed a build and was never exported is `409 signing_material_not_exported`; pass
+`{ confirm_signing_material_loss: true }` to delete it with the app. A repeat is `404`.
+
 ## Pin a build
 
 A session installs its app's newest build. To start one on a specific build, pass its build id
-as `build` (the build's public id, which the organization that uploaded it reads in its own
-list of the app's builds). The session's `build` confirms the pin; it is `null` for a session
+as `build` (the build's public id: `apps.builds.list` lists the builds of the account's own
+apps, each with `runnable`; the organization that uploaded a shared app reads its builds in its
+own list). The session's `build` confirms the pin; it is `null` for a session
 that follows the newest build, or once the pinned build has been deleted. A build that is not one of the app's, whose file has expired or
 that cannot run on the offering is refused with `422 invalid_request` and `field: "build"`.
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
 
-const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount('org_95aa9b33d49e3752');
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_95aa9b33d49e3752',
+);
+const builds = await customer.apps.builds.list('app_3f9c2a1b7d', { limit: 5 });
+console.log(builds.data.filter((b) => b.runnable).map((b) => b.id));
 const session = await customer.sessions.create({
   device_type: 'ios',
   device_category: 'phone',
@@ -153,18 +266,47 @@ const session = await customer.sessions.create({
 if (session.build !== 'k3x9q2abm7tw') throw new Error('not pinned');
 ```
 
+## Install a newer build
+
+`sessions.install` installs a build of the session's app into an active session and opens it
+(the app restarts); the answer is the session, its `installed_build` the build installed last.
+It waits for the install (7 minutes by default). Only a build of the session's own app, on
+every session (`app_not_in_session` for another). One install at a time per session: a second
+while one runs is `session_not_ready`. If the install fails (`install_failed`), the session
+keeps its previous build when the device can still show it; otherwise the session ends. If it
+does not finish in time (`install_timeout`), the session ends (`infrastructure_error`): start a
+new session with the build. If it could not reach the device (`device_unreachable`), the
+session keeps its previous build. It is never retried: read `installed_build` before you send
+it again.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_95aa9b33d49e3752',
+);
+const session = await customer.sessions.install('ea2d0d1a-a6ee-498f-ba17-26dd51469efc', {
+  build: 'm4t8w2kq9dxa',
+  launch_params: { screen: 'cart' },
+});
+console.log(session.installed_build); // 'm4t8w2kq9dxa'
+```
+
 ## Labels and reuse
 
 Tag a session with `labels` (up to 10 pairs of 1 to 64 letters, digits and `. _ : -`; not for
 personal data). With `reuse: true`, a live session of the account (pending, starting or
 active) created through `sessions.create` with exactly the same labels, app, build, `confined`
 and device offering is returned instead of a new one, with `reused: true`, however many of your
-workers ask at once. Its `launch_params` are not applied again.
+workers ask at once. With a `build`, that session's `installed_build` must be that build too (or
+none yet). Its `launch_params` are not applied again.
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
 
-const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount('org_95aa9b33d49e3752');
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_95aa9b33d49e3752',
+);
 const preview = await customer.sessions.create({
   device_type: 'ios',
   device_category: 'phone',
@@ -190,7 +332,9 @@ and your users, and nothing brings the app back. Without it in your contract the
 ```ts
 import { VibeView } from '@vibeview/platforms';
 
-const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount('org_95aa9b33d49e3752');
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_95aa9b33d49e3752',
+);
 const session = await customer.sessions.create({
   device_type: 'ios',
   device_category: 'phone',
@@ -201,6 +345,235 @@ const session = await customer.sessions.create({
 });
 console.log(session.confined); // false
 ```
+
+## Google Play keys
+
+Each account can hold its own Google Play keys: a service account's JSON key file, which
+VibeView never returns. Upload one under a name (default `play`); an upload under a name the
+account already has replaces that key's file and keeps its id.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const key = await customer.playKeys.upload({
+  name: 'play',
+  file: await readFile('service-account.json'),
+});
+const check = await customer.playKeys.check(key.id);
+console.log(key.client_email, check.status);
+```
+
+## Signing credentials
+
+Each account can hold its own Android upload keystores, for one of its apps or for every app of
+the account. Upload the keystore an app already uses, or have VibeView generate one: a keystore
+file or its passwords are never returned to your server.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const uploaded = await customer.signingCredentials.upload({
+  name: 'release',
+  app: 'Hq7tWc2xLp',
+  file: await readFile('upload-keystore.p12'),
+  store_password: process.env.STORE_PASSWORD!,
+  key_password: process.env.KEY_PASSWORD!,
+  key_alias: 'upload',
+});
+const generated = await customer.signingCredentials.generate({ name: 'new-app' });
+console.log(uploaded.fingerprint, generated.generated);
+```
+
+An upload under a name the scope already has replaces that keystore and keeps its id.
+Generating never replaces a credential: a name the scope already has is
+`409 signing_credential_exists`. Only PKCS#12 keystores are accepted (convert a JKS one with
+`keytool -importkeystore -srckeystore <file>.jks -destkeystore <file>.p12 -deststoretype PKCS12`);
+the keystore is opened before it is stored: it must open with its passwords and alias, and its
+certificate must be valid until at least 22 October 2033.
+
+## Build variables
+
+An account's builds get its build variables as environment variables: values, or files (a
+`google-services.json`). Each is set by name for the whole account or one of its own apps (`app`),
+and for every build profile or one (`profile`); setting a name its scope already has replaces it
+and keeps its id. A value is never returned, and neither is a `secret`'s hint.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_2f9c0a7d41e3b856',
+);
+await customer.buildVariables.set({
+  name: 'API_URL',
+  value: 'https://api.example.com',
+  visibility: 'plain',
+  app: 'Hq7tWc2xLp',
+});
+const file = await customer.buildVariables.upload({
+  name: 'GOOGLE_SERVICES_JSON',
+  visibility: 'secret',
+  app: 'Hq7tWc2xLp',
+  file: await readFile('google-services.json'),
+  filename: 'google-services.json',
+});
+const page = await customer.buildVariables.list({ app: 'Hq7tWc2xLp' });
+await customer.buildVariables.del(file.id);
+console.log(page.data.map((v) => v.name));
+```
+
+## Builds
+
+Start a build of one of the account's own apps from a build template your organization
+shares with you (with `submit`, it is sent to Google Play once it succeeds), read the
+account's builds, follow a build's log, download what it made and cancel one.
+
+```ts
+import { APIError, VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+try {
+  const queued = await customer.builds.createFromTemplate(
+    {
+      app: 'Hq7tWc2xLp',
+      source: {
+        template: 'tpl_3f9a2c7d1e4b6a58',
+        revision: '9b0e6f2d4c8a1e3b5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b',
+      },
+      env: { BRAND_ID: 'acme' },
+      submit: { track: 'internal', play_key: 'release' },
+    },
+    { idempotencyKey: 'build-acme-42' },
+  );
+  console.log(queued.id, queued.status); // "queued"
+} catch (err) {
+  if (err instanceof APIError && err.code === 'signing_not_ready') {
+    // Upload or generate a keystore for the app, then retry with the same key.
+  } else {
+    throw err;
+  }
+}
+```
+
+`env` gives values for this build only, for names the revision declares (another name is
+`422 invalid_request`); they are never returned. `submit` needs the `submissions:write` scope
+as well; its refusals (a missing Google Play key, a test partner's track) come before the
+build is queued. A production build needs a keystore of the
+account (`409 signing_not_ready`). A revision entry with `distribution: "simulator"` makes an
+app build of the app that sessions can run instead (the build's `app_build` once it succeeds,
+and an `app.uploaded` event); it needs no keystore and takes no `submit`. When no builder that can run it is online the API answers
+`503 build_capacity_offline` with `Retry-After: 120`, longer than the client waits on its own
+(60 seconds), so the client throws: call again after `err.retryAfterMs` milliseconds with the
+same `idempotencyKey`. While VibeView is
+being updated the call may briefly answer `405`, which the client does not retry: nothing was
+queued, so call again after a short wait with the same `idempotencyKey` (pass your own: the
+client makes a new key for each call).
+
+Or build the account's app from its own project: send the project as a gzip-compressed tar
+archive (the whole request at most 500 MB). On Node 20, `fs.openAsBlob(path)` sends the file without reading it
+into memory first; the call waits 10 minutes by default.
+
+```ts
+import { openAsBlob } from 'node:fs';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const queued = await customer.builds.createFromSource(
+  {
+    source: await openAsBlob('project.tar.gz'),
+    app: 'Hq7tWc2xLp',
+    command: './gradlew bundleRelease',
+    artifact_path: 'app/build/outputs/bundle/release/app-release.aab',
+    distribution: 'production',
+    auto_increment: true,
+    env: { API_URL: 'https://api.acme.example' },
+  },
+  { idempotencyKey: 'source-build-acme-42' },
+);
+console.log(queued.id, queued.source); // { type: 'upload', template: null, revision: null }
+```
+
+The command runs at the archive's top level; the account's and the app's variables apply,
+and `env` adds values for this build only (any valid name VibeView does not reserve; never
+returned). Signing, minutes, limits, `submit` and the refusals are those of a template build.
+The archive is removed once the build ends; leave `node_modules` and build outputs
+out of it (they are not refused, but they make the upload and the build slower).
+
+```ts
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const build = await customer.builds.retrieve('Rb4kT9wQxZ');
+const log = await customer.builds.logs(build.id, { offset: 0 });
+console.log(build.status, build.failure_reason, log.content);
+if (build.artifact?.available) {
+  const file = await customer.builds.downloadArtifact(build.id);
+  await pipeline(
+    Readable.fromWeb(file.body as NodeReadableStream<Uint8Array>),
+    createWriteStream(file.filename ?? 'artifact'),
+  );
+}
+```
+
+`builds.downloadArtifact` resolves as soon as the file starts to arrive and hands over its
+`body` as a stream, with its `size`, `contentType` and `filename`: write it to a file without
+holding it in memory, and check it against `build.artifact.sha256` if you like. `timeoutMs`
+bounds only the wait for the file to start, and the call is never retried once it has; the
+call's `signal` stops the stream. A body that stalls has no time limit of its own: to bound
+the whole download, pass `signal: AbortSignal.timeout(600_000)` (or your own controller's
+signal). A build still queued or running is `409 build_not_finished`,
+one with nothing to download `410 artifact_unavailable`.
+
+`builds.list` takes `app` and `status`. `builds.cancel` returns the build, `cancelled`; a build
+already cancelled comes back unchanged, so it is retried like a read. A build that a builder
+starts sends `build.started`; every build sends exactly one of `build.succeeded`,
+`build.failed` or `build.cancelled` when it ends, including one that ends before a builder
+starts it (refused, or cancelled while queued), which sends no `build.started`.
+
+## Store submissions
+
+Send one of the account's builds to Google Play, then follow it.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const submission = await customer.submissions.create({
+  build: 'Rb4kT9wQxZ',
+  track: 'internal',
+  play_key: 'release',
+  release_notes: 'Bug fixes',
+});
+let offset = 0;
+const log = await customer.submissions.log(submission.id, { offset });
+offset = log.offset;
+console.log(submission.status, submission.state, submission.failure_reason, log.content);
+const page = await customer.submissions.list({ build: 'Rb4kT9wQxZ' });
+console.log(page.data.length);
+```
+
+`submissions.create` takes `build`, `track` (`internal`, `alpha`, `beta` or `production`; an
+account of a test partner submits to `internal` only) and optional `play_key` (the name of the
+account's Google Play key; without it, its only key or the one named `play`),
+`release_status`, `rollout`, `release_notes` and `changes_not_sent_for_review`. It is sent with
+an `Idempotency-Key`, so a retry never uploads twice. `submissions.list` takes `build` and
+`app`. Read the log again from the answer's `offset` while `status` is `queued` or `running`. A submission sends `submission.succeeded`,
+`submission.failed` or `submission.needs_action` when it reaches an outcome.
 
 ## Errors
 
@@ -247,14 +620,15 @@ imports it, another requires it), `instanceof` fails across the two: check `erro
 ## Retries and idempotency
 
 A call is retried (at most `maxRetries` times, 2 by default) when the connection fails, the
-attempt times out, or the API answers `5xx`, `429` or `409 idempotency_in_progress`. It waits
+attempt times out, or the API answers `5xx`, `429`, `409 idempotency_in_progress` or
+`409 signing_credential_busy`. It waits
 `Retry-After` when the API sends one, else a random back-off. The client waits at most 60
 seconds: when `Retry-After` asks for longer, the call fails at once with that error, and its
 `retryAfterMs` says how long to wait before you try again.
 
 Only a call that is safe to repeat is retried:
 
-- reads, deletes and `sessions.keepAlive`;
+- reads, deletes, `sessions.keepAlive`, `playKeys.check` and `builds.cancel`;
 - `accounts.update`: sending the same change again leaves the account as it is and sends no
   second event. If another writer changed the account between two attempts, the retry writes
   this call's values again (the last writer wins). For `extra`, a retry sets what is left again
@@ -262,13 +636,18 @@ Only a call that is safe to repeat is retried:
   the seconds used between them;
 - the calls the API takes an `Idempotency-Key` on: `accounts.create`, `accounts.suspend`,
   `accounts.resume`, `accounts.addExtraMinutes`, `accounts.tokens.create`, `webhookEndpoints.recover`,
-  `webhookDeliveries.retry`, `sessions.create`, `sessions.start` and `sessions.collab.update`.
+  `webhookDeliveries.retry`, `apps.register`, `apps.upload`, `apps.uploadBuild`, `sessions.create`, `sessions.start`,
+  `sessions.collab.update`, `playKeys.upload`, `signingCredentials.upload`,
+  `signingCredentials.generate`, `buildVariables.set`, `buildVariables.upload`,
+  `builds.createFromTemplate`, `builds.createFromSource` and `submissions.create`.
   The client sends a key with each, the same one on every retry, so a retry never acts twice;
   pass `idempotencyKey` to choose it yourself. No other call takes one.
 
-Device inputs (`sessions.control`, `sessions.launchApp`, `sessions.runAgentTool`) are never
-retried: a repeated tap is a second tap. A redirect is never followed: it throws a
-`VibeViewError` (check `baseUrl`).
+Device inputs (`sessions.control`, `sessions.launchApp`, `sessions.install`,
+`sessions.runAgentTool`) are never retried: a repeated tap is a second tap. Neither is `apps.versions.set`: a repeat writes the
+number again even when a build used one in between, so the next build would get a number already
+given out. After a failure, read the counters with `apps.versions.list` before you set again.
+A redirect is never followed: it throws a `VibeViewError` (check `baseUrl`).
 
 The `baseUrl` option (default `https://vibeview.io/api/v1`) must be an absolute `https` URL,
 without a query, a fragment, or a user name or password; `http` is accepted only to this

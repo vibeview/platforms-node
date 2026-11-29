@@ -3,8 +3,13 @@ import { INTERNAL, type Internals } from './internal';
 import { AccountsResource } from './resources/accounts';
 import {
   AppsResource,
+  BuildVariablesResource,
+  BuildsResource,
   DevicePoolsResource,
+  PlayKeysResource,
   SessionsResource,
+  SigningCredentialsResource,
+  SubmissionsResource,
   UsageResource,
 } from './resources/account-scoped';
 import {
@@ -162,6 +167,16 @@ export class VibeView {
   readonly apps: AppsResource;
   readonly usage: UsageResource;
   readonly sessions: SessionsResource;
+  /** The account's Google Play keys. */
+  readonly playKeys: PlayKeysResource;
+  /** The account's signing credentials (Android keystores). */
+  readonly signingCredentials: SigningCredentialsResource;
+  /** The account's build variables. */
+  readonly buildVariables: BuildVariablesResource;
+  /** The account's builds: their logs, their artifacts, and cancelling one. */
+  readonly builds: BuildsResource;
+  /** The account's store submissions and their logs. */
+  readonly submissions: SubmissionsResource;
   /** The same object as `VibeView.webhooks`. */
   readonly webhooks: Webhooks = webhooks;
 
@@ -231,6 +246,11 @@ export class VibeView {
     this.apps = new AppsResource(this.#transport);
     this.usage = new UsageResource(this.#transport);
     this.sessions = new SessionsResource(this.#transport);
+    this.playKeys = new PlayKeysResource(this.#transport);
+    this.signingCredentials = new SigningCredentialsResource(this.#transport);
+    this.buildVariables = new BuildVariablesResource(this.#transport);
+    this.builds = new BuildsResource(this.#transport);
+    this.submissions = new SubmissionsResource(this.#transport);
   }
 
   /** A client like this one that acts in `account` (sends `VibeView-Account`). */

@@ -27,6 +27,10 @@ export type Reply =
       raw?: string;
       headers?: Record<string, string>;
       delayMs?: number;
+      /** A body sent in parts, each after its own wait (a slow download). */
+      chunks?: { data: string; delayMs: number }[];
+      /** After the last chunk, cut the connection instead of ending the body. */
+      cut?: boolean;
     }
   | 'drop';
 
@@ -91,7 +95,25 @@ export async function fakeApi(
           'X-Request-ID': `req_${String(index).padStart(24, '0')}`,
           ...reply.headers,
         });
-        res.end(payload);
+        if (reply.chunks === undefined) {
+          res.end(payload);
+          return;
+        }
+        const parts = [...reply.chunks];
+        const next = () => {
+          const part = parts.shift();
+          if (part === undefined || res.destroyed) {
+            if (reply.cut) setTimeout(() => res.socket?.destroy(), 50);
+            else res.end();
+            return;
+          }
+          setTimeout(() => {
+            if (res.destroyed) return;
+            res.write(part.data);
+            next();
+          }, part.delayMs);
+        };
+        next();
       };
       if (reply.delayMs) setTimeout(send, reply.delayMs);
       else send();
