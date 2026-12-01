@@ -41,7 +41,7 @@ export const ERROR_CODES = {
   app_in_use: {
     status: 409,
     meaning:
-      'The app has a cloud build in progress, or a store submission of one of its builds that has not finished or not been sent yet. Wait for it to finish (or cancel the build), then delete the app.',
+      'The app has a cloud build in progress, a store submission of one of its builds that has not finished or not been sent yet, or a live embed key. Wait for the build or submission to finish (or cancel the build), revoke the embed key, then delete the app.',
   },
   app_not_found: { status: 404, meaning: 'No app this account can use has that id.' },
   app_not_in_session: {
@@ -223,6 +223,11 @@ export const ERROR_CODES = {
   rate_limited: {
     status: 429,
     meaning: 'Too many requests; wait for `Retry-After` seconds, then retry with jitter.',
+  },
+  secret_rotation_conflict: {
+    status: 409,
+    meaning:
+      'Another request rotated the secret at the same time; this one changed nothing. Read the object, then rotate again if you still need to.',
   },
   session_create_in_progress: {
     status: 409,

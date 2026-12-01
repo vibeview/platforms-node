@@ -40,6 +40,7 @@ export class EmbedKeysResource extends VibeView {}
 export class WebhookDeliveriesResource extends VibeView {}
 export class DevicePoolsResource extends VibeView {}
 export class AppsResource extends VibeView {}
+export class AppEmbedKeysResource extends VibeView {}
 export class AppVersionsResource extends VibeView {}
 export class UsageResource extends VibeView {}
 export class SessionsResource extends VibeView {}

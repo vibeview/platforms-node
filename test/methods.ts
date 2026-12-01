@@ -49,6 +49,21 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
   get_app_build: ['apps.builds.retrieve', (c) => c.apps.builds.retrieve('b_1')],
   delete_app_build: ['apps.builds.del', (c) => c.apps.builds.del('b_1')],
   delete_app: ['apps.del', (c) => c.apps.del('a_1')],
+  list_app_embed_keys: ['appEmbedKeys.list', (c) => c.appEmbedKeys.list()],
+  get_app_embed_key: ['appEmbedKeys.retrieve', (c) => c.appEmbedKeys.retrieve('ek_test_1')],
+  create_app_embed_key: [
+    'appEmbedKeys.create',
+    (c) => c.appEmbedKeys.create({ name: 'n', app: 'a_1', allowed_domains: ['example.com'] }),
+  ],
+  update_app_embed_key: [
+    'appEmbedKeys.update',
+    (c) => c.appEmbedKeys.update('ek_test_1', { name: 'm' }),
+  ],
+  revoke_app_embed_key: ['appEmbedKeys.revoke', (c) => c.appEmbedKeys.revoke('ek_test_1')],
+  rotate_app_embed_key_secret: [
+    'appEmbedKeys.rotateSecret',
+    (c) => c.appEmbedKeys.rotateSecret('ek_test_1'),
+  ],
   upload_app: [
     'apps.upload',
     (c) => c.apps.upload({ file: new Uint8Array([80, 75, 3, 4]), filename: 'app.apk' }),

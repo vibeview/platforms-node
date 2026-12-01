@@ -45,6 +45,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/app-embed-keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the account's embed keys
+     * @description The live embed keys of the account's own apps, newest first, never a visitor secret. `app` keeps the keys on one of the account's own apps (another id is 404 `app_not_found`). `limit` 1 to 100 (default 10); `starting_after` an embed key id of the account from the previous page (another id is 404 `embed_key_not_found`). Keys on apps shared with your partner are not listed here.
+     */
+    get: operations['list_app_embed_keys'];
+    put?: never;
+    /**
+     * Create an embed key
+     * @description A new embed key on one of the account's own apps (`app`; an app shared with your partner, another account's, or any other id is 404 `app_not_found`; an app no session through this API runs is 422 `invalid_request`), answered once with its visitor secret (`secret`, `Cache-Control: no-store`): store it, no read returns it again (rotate the secret to replace a lost one). Every session the key starts needs a visitor token signed with that secret whose `acc` is this account. The key runs the app's newest build. `allowed_domains` count together with every other embed key of your partner against your contract's embed domains (a domain and its subdomains count as one): over it is 422 `limit_above_contract` (`max`); while your contract limits them, each key lists at least one (422 `invalid_request`). A contract without embedding is 403 `capability_disabled`. `limits` are kept as sent; the account's own limits still bound every session the key starts. Sends `embed_key.created` with the account. Send an `Idempotency-Key`: a repeat with it is 409 `already_created` naming the key, never the secret again.
+     */
+    post: operations['create_app_embed_key'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/app-embed-keys/{ek}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an embed key
+     * @description One live embed key of the account's own apps, never its visitor secret. A revoked key, another account's, and a key on an app shared with your partner are 404 `embed_key_not_found`.
+     */
+    get: operations['get_app_embed_key'];
+    put?: never;
+    post?: never;
+    /**
+     * Revoke an embed key
+     * @description Revokes one live embed key of the account's own apps: it starts no session again, its visitor secrets are erased, and its live sessions end (`link_revoked`, each sending `session.ended`). Sends `embed_key.revoked` with the account (`data.reason` `requested`). An app can be deleted only once none of its embed keys is live. Allowed by a credential holding `embed:write` even after your contract stopped including embedding, so the key's app can still be deleted. A repeat, and any other key, is 404 `embed_key_not_found`. It takes no `Idempotency-Key`.
+     */
+    delete: operations['revoke_app_embed_key'];
+    options?: never;
+    head?: never;
+    /**
+     * Update an embed key
+     * @description Merges `name`, `allowed_domains` (counted against your contract as on create), `device_config` and `limits` into one live embed key of the account's own apps; in `device_config` and `limits` only the members sent change. A member sent as null is 422 `invalid_request`. A change sends `embed_key.updated` with the account; a request that changes nothing sends nothing. Any other key is 404 `embed_key_not_found`. It takes no `Idempotency-Key`.
+     */
+    patch: operations['update_app_embed_key'];
+    trace?: never;
+  };
+  '/api/v1/app-embed-keys/{ek}/rotate-secret': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rotate an embed key's visitor secret
+     * @description A new visitor secret for one live embed key of the account's own apps, answered once (`Cache-Control: no-store`). The replaced secret is still accepted beside it for 24 hours (`previous_secret_expires_at`), or stops at once with `expire_previous_now` (a leaked secret). Only one replaced secret is kept: a second rotation within 24 hours ends the oldest at once, also after a rotation whose answer was lost (deploy the new secret before relying on the overlap). Another rotation of the same key at the same moment is 409 `secret_rotation_conflict` (read the key, then rotate again if you still need to). Sends `embed_key.secret_rotated` with the account. Any other key is 404 `embed_key_not_found`. Send an `Idempotency-Key`: a repeat with it is 409 `already_created` naming the key, never the secret again.
+     */
+    post: operations['rotate_app_embed_key_secret'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/apps/': {
     parameters: {
       query?: never;
@@ -121,7 +193,7 @@ export interface paths {
     post?: never;
     /**
      * Delete an app
-     * @description Deletes one of the account's own apps with its app builds and their files, its build numbers, its build variables set on the app (values and files), its saved store submission defaults and its signing credentials; an app registered by `external_app_key` frees the key. Every live session of the account on the app ends `app_unavailable` in the same request (each sends `session.ended`). The app builds' files stop counting toward the account's storage at once; the app's finished cloud builds keep their records (their `app` reads null) and their stored output, which counts until it expires under the account's build retention. No event is sent for the deletion itself. A repeat is 404 `app_not_found`, as is an app the account does not own (another account's, or one shared with your partner). While a cloud build of the app is queued or running, a store submission of one of its builds has not finished, or a build's automatic submission is still to be sent, 409 `app_in_use`: wait for it to finish, or cancel the build. A generated keystore of the app that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`: then it is lost for good. While another request changes the app, 503 `busy` (retry after `Retry-After`). It takes no `Idempotency-Key`.
+     * @description Deletes one of the account's own apps with its app builds and their files, its build numbers, its build variables set on the app (values and files), its saved store submission defaults and its signing credentials; an app registered by `external_app_key` frees the key. Every live session of the account on the app ends `app_unavailable` in the same request (each sends `session.ended`). The app builds' files stop counting toward the account's storage at once; the app's finished cloud builds keep their records (their `app` reads null) and their stored output, which counts until it expires under the account's build retention. No event is sent for the deletion itself. A repeat is 404 `app_not_found`, as is an app the account does not own (another account's, or one shared with your partner). While a cloud build of the app is queued or running, a store submission of one of its builds has not finished, or a build's automatic submission is still to be sent, 409 `app_in_use`: wait for it to finish, or cancel the build. An app with a live embed key of the account is 409 `app_in_use` as well: revoke the key first (`DELETE /api/v1/app-embed-keys/{ek}`). A generated keystore of the app that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`: then it is lost for good. While another request changes the app, 503 `busy` (retry after `Retry-After`). It takes no `Idempotency-Key`.
      */
     delete: operations['delete_app'];
     options?: never;
@@ -998,7 +1070,7 @@ export interface paths {
     put?: never;
     /**
      * Install a build into a session
-     * @description Installs a build of the session's app on the device of an active session and opens it with the optional `launch_params` (the app restarts), then answers the session: its `installed_build` is the build installed last. It waits for the install, up to about five and a half minutes. Only a build of the session's own app: a build of another app is 409 `app_not_in_session`. One install at a time per session: a second one while an install runs is 409 `session_not_ready` with `Retry-After`. Rarely, an install itself answers 409 `session_not_ready`: its outcome is still being settled and the session may end; read the session after `Retry-After`. A session that stays in its app (`confined` true) takes no input while it installs. An unknown build is 404 `app_build_not_found`; a build that has expired or cannot run is 422 `invalid_request` (`field` `build`), as on session create; an app the account's rules do not allow is 403 `app_blocked`. A failed install is 422 `install_failed`: the session keeps its previous build when the device can still show it; otherwise the session has ended, also when the new build installed but its app could not be shown in front (`end_reason` `start_timeout`): read the session. An install that does not finish in time is 504 `install_timeout` and the session ends (`end_reason` `infrastructure_error`): start a new session with the build. An install that could not reach the device is 503 `device_unreachable` and the session keeps its previous build. A build deleted while it installs ends the session (`end_reason` `app_unavailable`). Only into a session created through this API. Not idempotent (no `Idempotency-Key`: a repeated input is a second input); read the session before retrying. A session that is not `active` is 409 `session_not_active`, an ended one 409 `session_ended`, one whose app is not in front yet (or is being brought back) 409 `session_not_ready` (retry in a few seconds); a device that cannot be reached is 503 `device_unreachable` (retry after `Retry-After`). Before a retry, read the session's `installed_build`.
+     * @description Installs a build of the session's app on the device of an active session and opens it with the optional `launch_params` (the app restarts), then answers the session: its `installed_build` is the build installed last. It waits for the install, up to about five and a half minutes. Only a build of the session's own app: a build of another app is 409 `app_not_in_session`. One install at a time per session: a second one while an install runs is 409 `session_not_ready` with `Retry-After`. Rarely, an install itself answers 409 `session_not_ready`: its outcome is still being settled, or the device no longer runs the session, and the session may end; read the session after `Retry-After`. A session that stays in its app (`confined` true) takes no input while it installs. An unknown build is 404 `app_build_not_found`; a build that has expired or cannot run is 422 `invalid_request` (`field` `build`), as on session create; an app the account's rules do not allow is 403 `app_blocked`. A failed install is 422 `install_failed`: the session keeps its previous build when the device can still show it; otherwise the session has ended, also when the new build installed but its app could not be shown in front (`end_reason` `start_timeout`): read the session. An install that does not finish in time is 504 `install_timeout` and the session ends (`end_reason` `infrastructure_error`): start a new session with the build. An install that could not reach the device is 503 `device_unreachable` and the session keeps its previous build. A build deleted while it installs ends the session (`end_reason` `app_unavailable`). Only into a session created through this API. Not idempotent (no `Idempotency-Key`: a repeated input is a second input); read the session before retrying. A session that is not `active` is 409 `session_not_active`, an ended one 409 `session_ended`, one whose app is not in front yet (or is being brought back) 409 `session_not_ready` (retry in a few seconds); a device that cannot be reached is 503 `device_unreachable` (retry after `Retry-After`). Before a retry, read the session's `installed_build`.
      */
     post: operations['install_build_into_session'];
     delete?: never;
@@ -1698,6 +1770,26 @@ export interface components {
        * @enum {string}
        */
       object?: 'app';
+    };
+    /** AppEmbedKeyCreate */
+    AppEmbedKeyCreate: {
+      /**
+       * Allowed Domains
+       * @description The sites that may embed the app (example.com or *.example.com). Your contract limits how many distinct sites your keys span together.
+       */
+      allowed_domains?: string[];
+      /**
+       * App
+       * @description One of the account's own apps (its id), to embed.
+       */
+      app: string;
+      device_config?: components['schemas']['EmbedDeviceConfig'] | null;
+      limits?: components['schemas']['EmbedKeyLimitsIn'] | null;
+      /**
+       * Name
+       * @description Your own label for the key.
+       */
+      name: string;
     };
     /**
      * AppLaunch
@@ -2556,6 +2648,28 @@ export interface components {
        */
       type: string;
     };
+    /**
+     * EmbedDeviceConfig
+     * @description What a visitor may pick. ``show_picker``: the visitor chooses a device from
+     *     ``models`` (else the device is chosen for them); ``default_model`` and
+     *     ``default_os_version``: what starts when the visitor does not choose.
+     */
+    EmbedDeviceConfig: {
+      /** Default Model */
+      default_model?: string | null;
+      /** Default Os Version */
+      default_os_version?: string | null;
+      /**
+       * Models
+       * @description Device model names.
+       */
+      models?: string[];
+      /**
+       * Show Picker
+       * @default false
+       */
+      show_picker?: boolean;
+    };
     /** EmbedDeviceConfigOut */
     EmbedDeviceConfigOut: {
       /** Default Model */
@@ -2575,6 +2689,46 @@ export interface components {
       max_session_minutes: number | null;
       /** Sessions Per Visitor */
       sessions_per_visitor: number;
+    };
+    /**
+     * EmbedKeyLimitsIn
+     * @description ``concurrent_sessions``: devices at once across the key's visitors (null: only the
+     *     account's own limit); ``max_session_minutes``: a session's longest run (null: the
+     *     account's); ``sessions_per_visitor``: sessions one visitor may hold at once.
+     */
+    EmbedKeyLimitsIn: {
+      /** Concurrent Sessions */
+      concurrent_sessions?: number | null;
+      /** Max Session Minutes */
+      max_session_minutes?: number | null;
+      /**
+       * Sessions Per Visitor
+       * @default 1
+       */
+      sessions_per_visitor?: number;
+    };
+    /** EmbedKeySecretRotate */
+    EmbedKeySecretRotate: {
+      /**
+       * Expire Previous Now
+       * @description Stop accepting the current visitor secret at once (a leaked secret); otherwise both are accepted for 24 hours.
+       * @default false
+       */
+      expire_previous_now?: boolean;
+    };
+    /**
+     * EmbedKeyUpdate
+     * @description Merge: an absent field is unchanged; none may be null (422 ``invalid_request``
+     *     with ``field``). In ``limits`` and ``device_config`` only the members you send
+     *     change (as an account's ``limits``); ``{}`` changes nothing.
+     */
+    EmbedKeyUpdate: {
+      /** Allowed Domains */
+      allowed_domains?: string[] | null;
+      device_config?: components['schemas']['EmbedDeviceConfig'] | null;
+      limits?: components['schemas']['EmbedKeyLimitsIn'] | null;
+      /** Name */
+      name?: string | null;
     };
     /**
      * Error
@@ -2774,10 +2928,10 @@ export interface components {
     };
     /**
      * PartnerEmbedKey
-     * @description An embed key of your partner on an app your organization shares with it. ``id`` is
-     *     the key itself: public by design (it sits in the embedding page). Every session it
-     *     starts needs a visitor token signed with its visitor secret. ``platform`` is an open
-     *     set. Never the visitor secret.
+     * @description An embed key: on an app your organization shares with your partner, or on one of an
+     *     account's own apps (``app``). ``id`` is the key itself: public by design (it sits in the
+     *     embedding page). Every session it starts needs a visitor token signed with its visitor
+     *     secret. ``platform`` is an open set. Never the visitor secret.
      */
     PartnerEmbedKey: {
       /** Allowed Domains */
@@ -2806,6 +2960,25 @@ export interface components {
       /** Previous Secret Expires At */
       previous_secret_expires_at: number | null;
     };
+    /** PartnerEmbedKeyDeletedOut */
+    PartnerEmbedKeyDeletedOut: {
+      /**
+       * Deleted
+       * @default true
+       * @constant
+       * @enum {boolean}
+       */
+      deleted?: true;
+      /** Id */
+      id: string;
+      /**
+       * Object
+       * @default embed_key
+       * @constant
+       * @enum {string}
+       */
+      object?: 'embed_key';
+    };
     /** PartnerEmbedKeyList */
     PartnerEmbedKeyList: {
       /** Data */
@@ -2819,6 +2992,41 @@ export interface components {
        * @enum {string}
        */
       object?: 'list';
+    };
+    /**
+     * PartnerEmbedKeyWithSecret
+     * @description Create and rotate: ``secret`` (``vvis_…``, the visitor secret) is shown here, with
+     *     ``Cache-Control: no-store``, and never by a read (a key on a shared app: also by the
+     *     Partner page's reveal action).
+     */
+    PartnerEmbedKeyWithSecret: {
+      /** Allowed Domains */
+      allowed_domains: string[];
+      /** App */
+      app: string;
+      /** Created */
+      created: number;
+      device_config: components['schemas']['EmbedDeviceConfigOut'];
+      /** Id */
+      id: string;
+      limits: components['schemas']['EmbedKeyLimits'];
+      /** Livemode */
+      livemode: boolean;
+      /** Name */
+      name: string;
+      /**
+       * Object
+       * @default embed_key
+       * @constant
+       * @enum {string}
+       */
+      object?: 'embed_key';
+      /** Platform */
+      platform: string | null;
+      /** Previous Secret Expires At */
+      previous_secret_expires_at: number | null;
+      /** Secret */
+      secret: string;
     };
     /**
      * PartnerOut
@@ -4172,6 +4380,233 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['AppBuildDeleted'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_app_embed_keys: {
+    parameters: {
+      query?: {
+        /** @description 1 to 100. */
+        limit?: number;
+        /** @description An embed key id from a previous page: the page after it. */
+        starting_after?: string | null;
+        /** @description Only the keys on this one of the account's own apps (its id). */
+        app?: string | null;
+      };
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartnerEmbedKeyList'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_app_embed_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours is 409 `already_created` with the object's id: the secret is shown only once. */
+        'Idempotency-Key'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AppEmbedKeyCreate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartnerEmbedKeyWithSecret'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_app_embed_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example ek_test_000000000000000000000000 */
+        ek: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartnerEmbedKey'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  revoke_app_embed_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example ek_test_000000000000000000000000 */
+        ek: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartnerEmbedKeyDeletedOut'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  update_app_embed_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example ek_test_000000000000000000000000 */
+        ek: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EmbedKeyUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartnerEmbedKey'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  rotate_app_embed_key_secret: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours is 409 `already_created` with the object's id: the secret is shown only once. */
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        /** @example ek_test_000000000000000000000000 */
+        ek: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EmbedKeySecretRotate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartnerEmbedKeyWithSecret'];
         };
       };
       /** @description Error */

@@ -2,6 +2,7 @@ import { VibeViewError } from './errors';
 import { INTERNAL, type Internals } from './internal';
 import { AccountsResource } from './resources/accounts';
 import {
+  AppEmbedKeysResource,
   AppsResource,
   BuildVariablesResource,
   BuildsResource,
@@ -165,6 +166,8 @@ export class VibeView {
   readonly devicePools: DevicePoolsResource;
   /** The apps the account can start a session on: its own and those shared with your partner. */
   readonly apps: AppsResource;
+  /** The embed keys of the account's own apps. */
+  readonly appEmbedKeys: AppEmbedKeysResource;
   readonly usage: UsageResource;
   readonly sessions: SessionsResource;
   /** The account's Google Play keys. */
@@ -244,6 +247,7 @@ export class VibeView {
     this.webhookDeliveries = new WebhookDeliveriesResource(this.#transport);
     this.devicePools = new DevicePoolsResource(this.#transport);
     this.apps = new AppsResource(this.#transport);
+    this.appEmbedKeys = new AppEmbedKeysResource(this.#transport);
     this.usage = new UsageResource(this.#transport);
     this.sessions = new SessionsResource(this.#transport);
     this.playKeys = new PlayKeysResource(this.#transport);

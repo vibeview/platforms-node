@@ -1,6 +1,7 @@
 // Calls that act in one account: with a partner key they need the client's account
 // (`new VibeView({ account })` or `client.withAccount(account)`); an access token is
 // bound to its account already.
+import { mintWithRecovery, type OnAlreadyCreated } from '../idempotency';
 import { OPERATIONS } from '../operations';
 import type { PagePromise } from '../pagination';
 import { ownTransport, type Transport } from '../transport';
@@ -14,6 +15,10 @@ import type {
   AppBuildUploadParams,
   AppDeleted,
   AppDeleteParams,
+  AppEmbedKeyCreateParams,
+  AppEmbedKeyListParams,
+  AppEmbedKeyRotateSecretParams,
+  AppEmbedKeyUpdateParams,
   AppFileParams,
   AppListParams,
   AppRegisterParams,
@@ -32,6 +37,9 @@ import type {
   CollabStatus,
   CollabUpdateParams,
   Device,
+  EmbedKey,
+  EmbedKeyRevoked,
+  EmbedKeyWithSecret,
   List,
   RequestOptions,
   Session,
@@ -912,6 +920,124 @@ export class BuildVariablesResource {
   del(variable: string, options?: RequestOptions): Promise<APIResponse<BuildVariableDeleted>> {
     return this.#t.request(OPERATIONS.delete_build_env_var, {
       path: { var_id: variable },
+      options,
+    });
+  }
+}
+
+/** Options of `appEmbedKeys.create`. */
+export interface AppEmbedKeyCreateOptions extends RequestOptions {
+  /**
+   * When the client made the `Idempotency-Key` (you passed none) and a retry of this call
+   * answers `409 already_created` (the API made the key but the answer to an earlier attempt
+   * was lost, so nobody holds its visitor secret): `"recover"` (the default) revokes that key
+   * and creates a new one with a new `Idempotency-Key`; `"throw"` throws the `APIError`.
+   *
+   * With your own `idempotencyKey`, a `409 already_created` is always thrown: another call
+   * may hold that key's secret. Its `error.id` names the key; rotate its secret, or revoke it
+   * and create another.
+   */
+  onAlreadyCreated?: OnAlreadyCreated;
+}
+
+/**
+ * The embed keys of the account's own apps (scopes `embed:read` to list and read,
+ * `embed:write` to create, change, revoke and rotate). Every session a key starts needs a
+ * visitor token signed with its visitor secret whose `account` is this account
+ * (`signVisitorToken`). The secret is answered by `create` and `rotateSecret` only: no read
+ * returns it. Keys on the apps your organization shares with your partner are `embedKeys`.
+ */
+export class AppEmbedKeysResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists the account's live embed keys, newest first; with `app`, only that app's. */
+  list(params?: AppEmbedKeyListParams, options?: RequestOptions): PagePromise<List<EmbedKey>> {
+    return this.#t.list(OPERATIONS.list_app_embed_keys, { query: params, options });
+  }
+
+  /** One live embed key of the account's own apps; any other id is `404 embed_key_not_found`. */
+  retrieve(key: string, options?: RequestOptions): Promise<APIResponse<EmbedKey>> {
+    return this.#t.request(OPERATIONS.get_app_embed_key, { path: { ek: key }, options });
+  }
+
+  /**
+   * Creates an embed key on one of the account's own apps (`app`; any other app is
+   * `404 app_not_found`). The answer carries the key's visitor `secret`, shown this once:
+   * store it on your server. `allowed_domains` count with every other embed key of your
+   * partner against your contract (`422 limit_above_contract`).
+   */
+  create(
+    body: AppEmbedKeyCreateParams,
+    options: AppEmbedKeyCreateOptions = {},
+  ): Promise<APIResponse<EmbedKeyWithSecret>> {
+    const { onAlreadyCreated = 'recover', ...request } = options;
+    if (onAlreadyCreated !== 'recover' && onAlreadyCreated !== 'throw') {
+      throw new VibeViewError('The onAlreadyCreated option must be "recover" or "throw".');
+    }
+    return mintWithRecovery(
+      (idempotencyKey, sent) =>
+        this.#t.request<EmbedKeyWithSecret>(OPERATIONS.create_app_embed_key, {
+          body,
+          options: { ...request, idempotencyKey },
+          sent,
+        }),
+      (id) =>
+        this.revoke(id, {
+          signal: request.signal,
+          timeoutMs: request.timeoutMs,
+          maxRetries: request.maxRetries,
+        }),
+      'embed_key',
+      request.idempotencyKey,
+      onAlreadyCreated,
+    );
+  }
+
+  /**
+   * Changes a key's `name`, `allowed_domains`, `device_config` or `limits` (in each, only the
+   * members you send change).
+   */
+  update(
+    key: string,
+    body: AppEmbedKeyUpdateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<EmbedKey>> {
+    return this.#t.request(OPERATIONS.update_app_embed_key, {
+      path: { ek: key },
+      body,
+      options,
+    });
+  }
+
+  /**
+   * Revokes a key: it starts no session again, and its live sessions end (`link_revoked`).
+   * An app with a live embed key cannot be deleted: revoke its keys first.
+   */
+  revoke(key: string, options?: RequestOptions): Promise<APIResponse<EmbedKeyRevoked>> {
+    return this.#t.request(OPERATIONS.revoke_app_embed_key, { path: { ek: key }, options });
+  }
+
+  /**
+   * A new visitor secret, answered once. The replaced one keeps working for 24 hours, unless
+   * `expire_previous_now` (a leaked secret). Only one replaced secret is kept: a second
+   * rotation within 24 hours ends the oldest at once. A repeat with the same
+   * `Idempotency-Key` answers `409 already_created`, which is thrown. After a lost answer,
+   * rotating again replaces the secret you never saw and ends the one before it at once, so
+   * pages still signing with that one stop working: plan for it.
+   */
+  rotateSecret(
+    key: string,
+    body?: AppEmbedKeyRotateSecretParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<EmbedKeyWithSecret>> {
+    return this.#t.request(OPERATIONS.rotate_app_embed_key_secret, {
+      path: { ek: key },
+      body: body ?? {},
       options,
     });
   }

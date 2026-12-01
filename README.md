@@ -639,7 +639,8 @@ Only a call that is safe to repeat is retried:
   `webhookDeliveries.retry`, `apps.register`, `apps.upload`, `apps.uploadBuild`, `sessions.create`, `sessions.start`,
   `sessions.collab.update`, `playKeys.upload`, `signingCredentials.upload`,
   `signingCredentials.generate`, `buildVariables.set`, `buildVariables.upload`,
-  `builds.createFromTemplate`, `builds.createFromSource` and `submissions.create`.
+  `builds.createFromTemplate`, `builds.createFromSource`, `submissions.create`,
+  `appEmbedKeys.create` and `appEmbedKeys.rotateSecret`.
   The client sends a key with each, the same one on every retry, so a retry never acts twice;
   pass `idempotencyKey` to choose it yourself. No other call takes one.
 
@@ -659,6 +660,14 @@ and mints a new one with a new key. Pass `onAlreadyCreated: 'throw'` to handle i
 With your own `idempotencyKey`, a repeat of a mint answers `409 already_created` naming the
 token (`error.id`), and that is always thrown: if you no longer hold its secret, revoke it with
 `accounts.tokens.revoke` and mint again with a new key.
+
+An account's embed key's visitor secret is shown once too. When the client made the key and
+the answer to `appEmbedKeys.create` is lost, the retry answers `409 already_created`: the
+client then revokes that embed key and creates a new one with a new key (`onAlreadyCreated:
+'throw'` to handle it yourself). A repeated `appEmbedKeys.rotateSecret` is always thrown. Only one replaced secret is kept: if
+a rotation's answer was lost, rotating again replaces the secret you never saw and ends the one
+before it at once, so pages still signing with that one stop working. Deploy the new secret
+everywhere before relying on the 24-hour overlap.
 
 A collab credential is shown once too, but a repeated mint (`sessions.collab.update` with
 `enabled: true`, answered `409 already_created`) is always thrown, never recovered: a collab
@@ -723,6 +732,36 @@ const token = await signVisitorToken({
 });
 // The frame's address, for your page: the token is a credential, so never log it.
 export const embedSrc = `https://vibeview.io/embed/ek_test_0a1b2c3d4e5f6g7h8i9j0k1l#visitor_token=${token}`;
+```
+
+### An account's own apps
+
+An account can embed an app it owns. `appEmbedKeys` (scopes `embed:read` and `embed:write`)
+creates, lists, changes, revokes and rotates its keys, in the account. The visitor secret is in
+the answers of `create` and `rotateSecret` only: store it then, since no read returns it. The
+sites a key lists count with every other embed key of your partner against your contract. An
+app with a live embed key cannot be deleted: revoke the key first.
+
+```ts
+import { signVisitorToken, VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY, account: 'org_0123456789abcdef' });
+const key = await vibeview.appEmbedKeys.create({
+  name: 'Docs demo',
+  app: 'Q7mZ2xR4kd',
+  allowed_domains: ['docs.example.com'],
+});
+// Keep key.secret in your own secret store; key.id goes in your page.
+const token = await signVisitorToken({
+  embedKey: key.id,
+  secret: key.secret,
+  account: 'org_0123456789abcdef',
+  subject: 'customer-42',
+});
+for await (const k of vibeview.appEmbedKeys.list({ app: 'Q7mZ2xR4kd' })) console.log(k.id, k.name);
+const rotated = await vibeview.appEmbedKeys.rotateSecret(key.id, { expire_previous_now: true });
+await vibeview.appEmbedKeys.revoke(rotated.id);
+console.log(token.length);
 ```
 
 ## Webhooks

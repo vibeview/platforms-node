@@ -13,7 +13,9 @@ export type { OnAlreadyCreated } from './idempotency';
 export type { Item, ListBody, Page, PageMethods, PagePromise } from './pagination';
 export { AccountsResource, TokensResource } from './resources/accounts';
 export type { AccessTokenCreateOptions } from './resources/accounts';
+export type { AppEmbedKeyCreateOptions } from './resources/account-scoped';
 export {
+  AppEmbedKeysResource,
   AppsResource,
   AppVersionsResource,
   BuildVariablesResource,
@@ -64,6 +66,10 @@ export type {
   AppBuildUploadParams,
   AppDeleted,
   AppDeleteParams,
+  AppEmbedKeyCreateParams,
+  AppEmbedKeyListParams,
+  AppEmbedKeyRotateSecretParams,
+  AppEmbedKeyUpdateParams,
   AppFileParams,
   AppUploadParams,
   AppListParams,
@@ -129,6 +135,8 @@ export type {
   BuildVariableUploadParams,
   EmbedKey,
   EmbedKeyListParams,
+  EmbedKeyRevoked,
+  EmbedKeyWithSecret,
   UsageList,
   UsageListParams,
   UsageRecord,

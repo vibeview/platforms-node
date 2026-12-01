@@ -5,6 +5,32 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-01
+
+### Added
+
+- `appEmbedKeys`: the embed keys of the account's own apps (scopes `embed:read` and
+  `embed:write`, in the account): `list(params?)` (newest first; `app`, `limit`,
+  `starting_after`), `retrieve(key)`, `create(params)`, `update(key, params)`, `revoke(key)` and
+  `rotateSecret(key, params?)`. `create` and `rotateSecret` answer the new `EmbedKeyWithSecret`,
+  whose `secret` (the visitor secret) no read returns again; both send an `Idempotency-Key`, and
+  a lost `create` answer is recovered as `accounts.tokens.create`'s (`onAlreadyCreated`). Every
+  session such a key starts needs a visitor token whose `account` is that account. The sites a
+  key lists count with every other embed key of your partner against your contract
+  (`422 limit_above_contract`). `revoke` answers `EmbedKeyRevoked`; an app with a live embed key
+  is refused `409 app_in_use` on `apps.del` until its keys are revoked.
+- `secret_rotation_conflict` (`409`) is a known error code: two rotations of one embed key's
+  visitor secret at the same moment.
+
+### Changed
+
+- The descriptions of the app uploads and of a build from source: a file over the 500 MB limit is
+  `413 file_too_large` with its `field` (`file` or `source`); only a request over 600 MB is
+  refused with a plain `413` and no error object.
+- The description of `sessions.install`: a `409 session_not_ready` from the install itself can
+  also mean the device no longer runs the session; the session may then end. Read the session
+  after `Retry-After`.
+
 ## [0.14.0] - 2026-11-29
 
 ### Added

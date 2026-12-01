@@ -135,6 +135,23 @@ export const OPERATIONS = {
   upload_build: op('upload_build', 'POST', '/apps/{app_id}/builds', { ...inAccount, ...keyed }),
   delete_app: op('delete_app', 'DELETE', '/apps/{app_id}', inAccount),
   delete_app_build: op('delete_app_build', 'DELETE', '/app-builds/{public_id}', inAccount),
+  list_app_embed_keys: op('list_app_embed_keys', 'GET', '/app-embed-keys', {
+    ...inAccount,
+    paginated: true,
+  }),
+  get_app_embed_key: op('get_app_embed_key', 'GET', '/app-embed-keys/{ek}', inAccount),
+  create_app_embed_key: op('create_app_embed_key', 'POST', '/app-embed-keys', {
+    ...inAccount,
+    ...keyed,
+  }),
+  update_app_embed_key: op('update_app_embed_key', 'PATCH', '/app-embed-keys/{ek}', inAccount),
+  revoke_app_embed_key: op('revoke_app_embed_key', 'DELETE', '/app-embed-keys/{ek}', inAccount),
+  rotate_app_embed_key_secret: op(
+    'rotate_app_embed_key_secret',
+    'POST',
+    '/app-embed-keys/{ek}/rotate-secret',
+    { ...inAccount, ...keyed },
+  ),
   list_account_usage: op('list_account_usage', 'GET', '/usage', { ...inAccount, paginated: true }),
   list_sessions: op('list_sessions', 'GET', '/sessions/', { ...inAccount, paginated: true }),
   create_session: op('create_session', 'POST', '/sessions/', { ...inAccount, ...keyed }),

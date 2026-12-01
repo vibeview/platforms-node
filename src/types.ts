@@ -166,9 +166,20 @@ export interface AppBuildUploadParams extends AppFileParams {
   version?: string;
 }
 
-/** An embed key of your partner on an app your organization shares with it. */
+/**
+ * An embed key: on an app your organization shares with your partner, or on one of an
+ * account's own apps (`appEmbedKeys`). Never its visitor secret.
+ */
 export type EmbedKey = Schema<'PartnerEmbedKey'>;
 export type EmbedKeyListParams = Query<'list_embed_keys'>;
+/** An account's embed key with its visitor secret: the answer of a create and a rotation only. */
+export type EmbedKeyWithSecret = Schema<'PartnerEmbedKeyWithSecret'>;
+/** The answer to revoking an account's embed key (`appEmbedKeys.revoke`). */
+export type EmbedKeyRevoked = Schema<'PartnerEmbedKeyDeletedOut'>;
+export type AppEmbedKeyListParams = Query<'list_app_embed_keys'>;
+export type AppEmbedKeyCreateParams = Body<'create_app_embed_key'>;
+export type AppEmbedKeyUpdateParams = Body<'update_app_embed_key'>;
+export type AppEmbedKeyRotateSecretParams = Body<'rotate_app_embed_key_secret'>;
 
 /** An app your organization shares with your partner. */
 export type Share = Schema<'ShareOut'>;
