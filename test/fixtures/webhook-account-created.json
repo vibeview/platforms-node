@@ -1,8 +1,8 @@
 {
-  "body": "{\"object\":\"event\",\"id\":\"evt_9f245d3b245ca498c61fa5d9\",\"type\":\"account.created\",\"created\":1795790844,\"api_version\":\"2026-11-09\",\"partner\":\"ptn_c4b51a605d9236f3\",\"account\":{\"id\":\"org_0cb66b38e497c6f3\",\"external_ref\":\"fixture-cust\"},\"data\":{\"object\":{\"object\":\"account\",\"id\":\"org_0cb66b38e497c6f3\",\"external_ref\":\"fixture-cust\",\"status\":\"active\",\"suspended_by\":[],\"limits\":{\"concurrent_sessions\":1,\"max_session_minutes\":30,\"streaming_minutes_per_month\":100,\"build_minutes_per_month\":10,\"concurrent_builds\":1,\"storage_bytes\":1000000,\"collab_guests_per_session\":1,\"build_time_limit_s\":1800},\"created\":1795790844,\"period_anchor_day\":27,\"period\":{\"start\":1795737600,\"end\":1798329600},\"extra\":{\"streaming_minutes\":0,\"build_minutes\":0,\"expires_at\":1798329600}}},\"livemode\":false}",
+  "body": "{\"object\":\"event\",\"id\":\"evt_e75841475c23efb172bf9727\",\"type\":\"account.created\",\"created\":1796206421,\"api_version\":\"2026-11-09\",\"partner\":\"ptn_1f595b072a1203ba\",\"account\":{\"id\":\"org_dc32033729dc2151\",\"external_ref\":\"fixture-cust\"},\"data\":{\"object\":{\"object\":\"account\",\"id\":\"org_dc32033729dc2151\",\"external_ref\":\"fixture-cust\",\"status\":\"active\",\"suspended_by\":[],\"limits\":{\"concurrent_sessions\":1,\"max_session_minutes\":30,\"streaming_minutes_per_month\":100,\"build_minutes_per_month\":10,\"build_minutes_mac_per_month\":0,\"concurrent_builds\":1,\"storage_bytes\":1000000,\"collab_guests_per_session\":1,\"build_time_limit_s\":1800},\"created\":1796206421,\"period_anchor_day\":2,\"period\":{\"start\":1796169600,\"end\":1798848000},\"extra\":{\"streaming_minutes\":0,\"build_minutes\":0,\"build_minutes_mac\":0,\"expires_at\":1798848000}}},\"livemode\":false}",
   "headers": {
-    "webhook-id": "evt_9f245d3b245ca498c61fa5d9",
-    "webhook-signature": "v1,GLt1Nbh3MzTfigpbTF1s0gqsGm5h5m2Ued4OYMD5aTw=",
+    "webhook-id": "evt_e75841475c23efb172bf9727",
+    "webhook-signature": "v1,EyKZeO/4W2PpPmoIPKNB9km+5xwny13dv629aAX60iE=",
     "webhook-timestamp": "1800000000"
   },
   "note": "A test secret made for this fixture, never a real one; join its two parts.",

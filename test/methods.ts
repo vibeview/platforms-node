@@ -99,6 +99,13 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
   add_play_key: ['playKeys.upload', (c) => c.playKeys.upload({ file: '{}' })],
   delete_play_key: ['playKeys.del', (c) => c.playKeys.del('playkey_1')],
   test_play_key: ['playKeys.check', (c) => c.playKeys.check('playkey_1')],
+  list_asc_keys: ['appStoreKeys.list', (c) => c.appStoreKeys.list()],
+  add_asc_key: [
+    'appStoreKeys.upload',
+    (c) => c.appStoreKeys.upload({ file: 'p8', issuer_id: 'i', key_id: 'k' }),
+  ],
+  delete_asc_key: ['appStoreKeys.del', (c) => c.appStoreKeys.del('asckey_1')],
+  test_asc_key: ['appStoreKeys.check', (c) => c.appStoreKeys.check('asckey_1')],
   list_builds: ['builds.list', (c) => c.builds.list()],
   get_build: ['builds.retrieve', (c) => c.builds.retrieve('b_1')],
   get_build_logs: ['builds.logs', (c) => c.builds.logs('b_1', { offset: 10 })],
@@ -161,4 +168,31 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
   list_submissions: ['submissions.list', (c) => c.submissions.list()],
   get_submission: ['submissions.retrieve', (c) => c.submissions.retrieve('sub_1')],
   get_submission_log: ['submissions.log', (c) => c.submissions.log('sub_1', { offset: 10 })],
+  check_submission: ['submissions.check', (c) => c.submissions.check('sub_1')],
+  stop_submission: ['submissions.stop', (c) => c.submissions.stop('sub_1')],
+  list_submission_beta_groups: [
+    'submissions.listTestflightGroups',
+    (c) => c.submissions.listTestflightGroups('sub_1'),
+  ],
+  add_submission_beta_groups: [
+    'submissions.addTestflightGroups',
+    (c) => c.submissions.addTestflightGroups('sub_1', { beta_groups: ['QA'] }),
+  ],
+  get_app_testflight: ['testflight.retrieve', (c) => c.testflight.retrieve('app_1')],
+  set_app_beta_test_information: [
+    'testflight.setTestInformation',
+    (c) => c.testflight.setTestInformation('app_1', { locale: 'en-US', description: 'Try it' }),
+  ],
+  set_app_beta_review_contact: [
+    'testflight.setReviewContact',
+    (c) => c.testflight.setReviewContact('app_1', { first_name: 'Ada' }),
+  ],
+  create_app_beta_group: [
+    'testflight.createGroup',
+    (c) => c.testflight.createGroup('app_1', { name: 'QA', internal: true }),
+  ],
+  set_app_export_compliance: [
+    'testflight.setExportCompliance',
+    (c) => c.testflight.setExportCompliance('app_1', { uses_non_exempt_encryption: false }),
+  ],
 };

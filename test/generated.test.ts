@@ -3,19 +3,27 @@ import { describe, expect, it } from 'vitest';
 import { compileSnippets } from './snippets';
 
 interface Generator {
-  render(): Promise<{ api: string; errorCodes: string; eventTypes: string }>;
+  render(): Promise<{
+    api: string;
+    errorCodes: string;
+    eventTypes: string;
+    submissionReasons: string;
+  }>;
 }
 
 describe('src/generated', () => {
   it('regenerating from openapi.json gives the committed files byte for byte', async () => {
     const generator = new URL('../scripts/generate.mjs', import.meta.url).href;
     const { render } = (await import(generator)) as Generator;
-    const { api, errorCodes, eventTypes } = await render();
+    const { api, errorCodes, eventTypes, submissionReasons } = await render();
     const committed = (file: string) =>
       readFileSync(new URL(`../src/generated/${file}`, import.meta.url), 'utf8');
     expect(api === committed('api.ts'), 'run `npm run generate`').toBe(true);
     expect(errorCodes === committed('error-codes.ts'), 'run `npm run generate`').toBe(true);
     expect(eventTypes === committed('event-types.ts'), 'run `npm run generate`').toBe(true);
+    expect(submissionReasons === committed('submission-reasons.ts'), 'run `npm run generate`').toBe(
+      true,
+    );
   }, 30_000);
 
   it('a free-form object of the document takes members (an open record, never an empty one)', () => {

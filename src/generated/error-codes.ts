@@ -50,10 +50,33 @@ export const ERROR_CODES = {
       'The session runs only its own app: this would open another app or leave it (Home, the app switcher, Lock).',
   },
   app_version_not_found: { status: 404, meaning: 'The app has no build number for that platform.' },
+  apple_agreement_required: {
+    status: 409,
+    meaning:
+      "Apple refuses the team until its Account Holder accepts Apple's latest agreements in App Store Connect (Business).",
+  },
+  apple_app_not_found: {
+    status: 409,
+    meaning:
+      "App Store Connect has no app with the build's bundle id. The developer account must create the app record in App Store Connect first; the API cannot create it.",
+  },
+  apple_certificate_limit: {
+    status: 409,
+    meaning:
+      "The Apple team already has the most distribution certificates Apple allows. Revoke one in the Apple Developer account, or upload the certificate's .p12 and profile instead. (A certificate VibeView made is reused only while it stays valid for more than 30 days.)",
+  },
   artifact_unavailable: {
     status: 410,
     meaning:
       'The build ended without a file to download: it did not succeed, it made none, or its file expired or was deleted.',
+  },
+  beta_group_exists: {
+    status: 409,
+    meaning: 'The app already has a TestFlight group of that name in App Store Connect.',
+  },
+  beta_group_not_found: {
+    status: 422,
+    meaning: 'The app has no TestFlight group of that name in App Store Connect.',
   },
   build_capacity_offline: {
     status: 503,
@@ -79,7 +102,7 @@ export const ERROR_CODES = {
   build_not_submittable: {
     status: 409,
     meaning:
-      'The build can never be submitted: only a production build of an Android or Android TV app that succeeded can be.',
+      'The build can never be submitted: only a production build of an Android, Android TV, iOS or Apple TV app that succeeded can be.',
   },
   builds_unavailable: {
     status: 503,
@@ -250,7 +273,7 @@ export const ERROR_CODES = {
   signing_credential_busy: {
     status: 409,
     meaning:
-      'Another request is creating a signing credential of that name; retry after `Retry-After`.',
+      'Another request is creating a signing credential of that name, or a distribution certificate in the same Apple team for the account; retry after `Retry-After`.',
   },
   signing_credential_exists: {
     status: 409,
@@ -260,7 +283,7 @@ export const ERROR_CODES = {
   signing_credential_invalid: {
     status: 422,
     meaning:
-      'The keystore or its passwords cannot be stored: a keystore that does not open with its passwords or alias, a certificate ending before 2033-10-22, a password with a line break, a file over 256 KB, or a scope already holding 50 credentials.',
+      "The keystore, the certificate or their passwords cannot be stored: a keystore that does not open with its passwords or alias, a certificate ending before 2033-10-22, an Apple certificate that is not a valid distribution certificate or whose profile is not the app's App Store profile, a password with a line break, a file over 256 KB, or a scope already holding 50 credentials.",
   },
   signing_credential_not_found: {
     status: 404,
@@ -281,13 +304,17 @@ export const ERROR_CODES = {
   store_key_invalid: {
     status: 422,
     meaning:
-      "The file is not a Google Play service account's JSON key (it needs `client_email` and `private_key`), or it is over 256 KB.",
+      "The store key cannot be stored: a Google Play file that is not a service account's JSON key (it needs `client_email` and `private_key`), an App Store Connect file that is not a .p8 key or a key Apple refused, or a file over 256 KB.",
   },
   store_key_not_found: { status: 404, meaning: 'No store key of this account has that id.' },
   store_key_required: {
     status: 409,
     meaning:
       'The account has no Google Play key this submission can use: upload one, or name one with `play_key` when the account has several and none is named `play`.',
+  },
+  store_unavailable: {
+    status: 503,
+    meaning: 'The store gave no usable answer; nothing was saved. Try again later.',
   },
   streaming_minutes_exhausted: {
     status: 403,
@@ -303,6 +330,11 @@ export const ERROR_CODES = {
     meaning: "An account of a test partner submits to Google Play's `internal` track only.",
   },
   submission_not_found: { status: 404, meaning: 'No submission of this account has that id.' },
+  submission_state_conflict: {
+    status: 409,
+    meaning:
+      'The submission is not in a state for this; `status` gives its status now. Read it, then act on what it says.',
+  },
   template_not_found: { status: 404, meaning: 'No template you can use has that id.' },
   template_revision_not_found: {
     status: 404,

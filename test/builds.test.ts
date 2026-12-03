@@ -21,7 +21,14 @@ const build: Build = {
   time_limit_s: 3000,
   artifact: { filename: 'app-release.aab', size: 4, sha256: null, available: true },
   signing_credential: 'sgc_5d0c8e2f9a7b1346',
-  submit: { track: 'internal', play_key: 'release', status: 'sent', submission: 'sub_4k2m9q7x1d' },
+  submit: {
+    track: 'internal',
+    play_key: 'release',
+    status: 'sent',
+    submission: 'sub_4k2m9q7x1d',
+    store: 'play',
+    asc_key: null,
+  },
   created: 1764072000,
   started: 1764072010,
   finished: 1764072560,
@@ -108,6 +115,41 @@ describe('builds', () => {
     expectTypeOf<
       Parameters<ReturnType<typeof testClient>['client']['builds']['createFromTemplate']>[0]
     >().toEqualTypeOf<components['schemas']['BuildFromTemplate']>();
+  });
+
+  it('builds an iOS app from a source with its Xcode, sent as a form field', async () => {
+    const api = await fakeApi([
+      {
+        status: 201,
+        body: {
+          ...build,
+          platform: 'ios',
+          status: 'queued',
+          artifact: null,
+          source: { type: 'upload', template: null, revision: null },
+        },
+      },
+    ]);
+    const { client } = testClient(api, { account: ORG });
+    const got = await client.builds.createFromSource({
+      source: new Uint8Array([31, 139, 8, 0]),
+      app: 'Ios7tWc2xL',
+      command: 'xcodebuild -scheme App archive',
+      artifact_path: 'build/App.ipa',
+      distribution: 'production',
+      xcode: '26.5',
+    });
+    expect(got.platform).toBe('ios');
+    const seen = api.seen[0]!;
+    expect(seen.body).toContain('name="xcode"\r\n\r\n26.5\r\n');
+    expect(seen.body).not.toContain('name="node"');
+  });
+
+  it('types the source form members by the generated schema', () => {
+    type Schema = components['schemas']['BuildFromSource'];
+    expectTypeOf<
+      Parameters<ReturnType<typeof testClient>['client']['builds']['createFromSource']>[0]['xcode']
+    >().toEqualTypeOf<NonNullable<Schema['xcode']> | undefined>();
   });
 
   it('lists the account builds with the filters as query parameters', async () => {

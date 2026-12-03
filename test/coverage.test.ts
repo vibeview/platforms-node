@@ -51,7 +51,15 @@ describe('every operation of the API has exactly one SDK method', () => {
     // Repeated although it takes no key: presence, a store key check and a build's cancel
     // ("repeating it is harmless").
     expect(op.harmlessRepeat).toBe(
-      ['touch_session_presence', 'test_play_key', 'cancel_build'].includes(expected.id),
+      [
+        'touch_session_presence',
+        'test_play_key',
+        'test_asc_key',
+        'cancel_build',
+        'set_app_export_compliance',
+        'set_app_beta_test_information',
+        'set_app_beta_review_contact',
+      ].includes(expected.id),
     );
 
     const sent: { method: string; path: string }[] = [];

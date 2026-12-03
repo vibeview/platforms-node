@@ -228,6 +228,14 @@ export type StoreKeyListParams = Query<'list_play_keys'>;
 export type StoreKeyDeleted = Schema<'StoreKeyDeleted'>;
 /** What Google Play answered when VibeView signed in with a key (`playKeys.check`). */
 export type StoreKeyCheck = Schema<'StoreKeyCheck'>;
+/** An App Store Connect API key of the account (never the key file). */
+export type AppStoreKey = Schema<'AppStoreKey'>;
+export type AppStoreKeyListParams = Query<'list_asc_keys'>;
+/**
+ * What Apple answered when VibeView used a key (`appStoreKeys.check`), and what Apple let an
+ * accepted key read (`capabilities`; a read, never proof the key may write).
+ */
+export type AppStoreKeyCheck = Schema<'AppStoreKeyCheck'>;
 /** A signing credential of the account (never a keystore file or a password). */
 export type SigningCredential = Schema<'SigningCredential'>;
 export type SigningCredentialListParams = Query<'list_signing_credentials'>;
@@ -236,17 +244,51 @@ export type SigningCredentialDeleted = Schema<'SigningCredentialDeleted'>;
 export type SigningCredentialGenerateParams = Body<'generate_signing_credential'>;
 /** `confirm_signing_material_loss` for an upload over, or a delete of, a credential. */
 export type SigningCredentialChangeParams = Query<'delete_signing_credential'>;
-/**
- * An Android upload keystore, its passwords and where to store it: the API's form members
- * (`name`, `app`, `store_password`, `key_password`, `key_alias`, derived from its schema so
- * they cannot drift), the file as bytes, and the query parameter.
- */
-export type SigningCredentialUploadParams = Omit<Schema<'SigningCredentialUpload'>, 'file'> & {
-  /** The keystore file's content: a `Blob` (a `File`) or its bytes. At most 256 KB. */
+type SigningCredentialUploadMembers = Omit<Schema<'SigningCredentialUpload'>, 'file' | 'profile'>;
+type SigningCredentialUploadCommon = {
+  /**
+   * The keystore file's content, or the Apple certificate's .p12: a `Blob` (a `File`) or its
+   * bytes. At most 256 KB.
+   */
   file: Blob | Uint8Array;
   /** `true` replaces a generated keystore that signed a build and was never exported. */
   confirm_signing_material_loss?: boolean;
 };
+/** An Android upload keystore (PKCS#12) and its passwords. */
+export type AndroidKeystoreUploadParams = Omit<
+  SigningCredentialUploadMembers,
+  'store_password' | 'key_password' | 'key_alias' | 'p12_password'
+> &
+  SigningCredentialUploadCommon & {
+    store_password: string;
+    key_password: string;
+    key_alias: string;
+    p12_password?: never;
+    profile?: never;
+  };
+/** An Apple distribution certificate (`file`, a .p12), its password and the app's App Store profile. */
+export type AppleCertificateUploadParams = Omit<
+  SigningCredentialUploadMembers,
+  'store_password' | 'key_password' | 'key_alias' | 'p12_password' | 'app'
+> &
+  SigningCredentialUploadCommon & {
+    /** One of the account's own iOS or tvOS apps. */
+    app: string;
+    p12_password: string;
+    /** The app's App Store provisioning profile (.mobileprovision). At most 256 KB. */
+    profile: Blob | Uint8Array;
+    store_password?: never;
+    key_password?: never;
+    key_alias?: never;
+  };
+/**
+ * A signing credential and where to store it: an Android keystore's members or an Apple
+ * certificate's (each derived from the API's schema, so they cannot drift), the files as
+ * bytes, and the query parameter.
+ */
+export type SigningCredentialUploadParams =
+  | AndroidKeystoreUploadParams
+  | AppleCertificateUploadParams;
 
 /** A build of the account. */
 export type Build = Schema<'Build'>;
@@ -275,17 +317,58 @@ export interface BuildArtifactDownload {
 /** A store submission of one of the account's builds. */
 export type Submission = Schema<'Submission'>;
 export type SubmissionListParams = Query<'list_submissions'>;
-/** A submission of one of the account's builds to a Google Play track. */
+/**
+ * A submission of one of the account's builds: to a Google Play track, or (with
+ * `store: 'app_store'`) to TestFlight.
+ */
 export type SubmissionCreateParams = Body<'create_submission'>;
 /** A submission's log from an offset, and the offset to read on from. */
 export type SubmissionLog = Schema<'SubmissionLog'>;
 export type SubmissionLogParams = Query<'get_submission_log'>;
+/** Check again: optionally with the app's export-compliance answer. */
+export type SubmissionCheckParams = Body<'check_submission'>;
+/** More TestFlight groups (by name) or new What to Test notes for a finished distribution. */
+export type SubmissionGroupsAddParams = Body<'add_submission_beta_groups'>;
+/** An app's TestFlight details: test information, the Beta App Review contact, its groups. */
+export type AppTestflight = Schema<'AppTestflight'>;
+export type AppTestflightParams = Query<'get_app_testflight'>;
+/** One language's TestFlight test information of an app. */
+export type TestflightTestInformation = Schema<'TestflightTestInformation'>;
+export type TestInformationUpdateParams = Body<'set_app_beta_test_information'>;
+/** The Beta App Review contact of an app (the sign-in password is never returned). */
+export type BetaReviewContact = Schema<'BetaReviewContact'>;
+/** The Beta App Review contact; `demo_account_password` is write-only. */
+export type BetaReviewContactUpdateParams = Body<'set_app_beta_review_contact'>;
+/**
+ * A TestFlight group of an app, by name: the same object in an app's details and in a
+ * submission's list of groups (where `added` says whether the build goes to it).
+ */
+export type TestflightGroup = Schema<'TestflightGroup'>;
+export type TestflightGroupCreateParams = Body<'create_app_beta_group'>;
+/** An app's export-compliance answer, and how many submissions it let go on. */
+export type AppExportCompliance = Schema<'AppExportCompliance'>;
+export type ExportComplianceParams = Body<'set_app_export_compliance'>;
 
 /** A Google Play service account's JSON key file, and the name to store it under. */
 export interface PlayKeyUploadParams {
   /** The key file's content: a `Blob` (a `File`), its bytes, or its text. */
   file: Blob | Uint8Array | string;
   /** 1 to 256 characters; default `play`. An account key of this name is replaced. */
+  name?: string;
+}
+
+/**
+ * A team's App Store Connect API key: the `.p8` file, the team's issuer id and the key's id,
+ * and the name to store it under.
+ */
+export interface AppStoreKeyUploadParams {
+  /** The `.p8` file's content: a `Blob` (a `File`), its bytes, or its text. At most 256 KB. */
+  file: Blob | Uint8Array | string;
+  /** The team's issuer id, a UUID, as App Store Connect shows it above the keys. */
+  issuer_id: string;
+  /** The key's id, 1 to 20 letters and digits (Apple's are 10). */
+  key_id: string;
+  /** 1 to 256 characters; default `team`. An account key of this name is replaced. */
   name?: string;
 }
 
@@ -318,6 +401,8 @@ export interface BuildCreateFromSourceParams {
   distribution: 'production' | 'simulator';
   /** The Node.js major version to build with, for example `"22"`. */
   node?: string;
+  /** iOS and Apple TV apps only: the Xcode version to build with, for example `"26.5"`. */
+  xcode?: string;
   /** A build profile name. */
   profile?: string;
   /** `true`: the build gets the app's next build number. */
@@ -326,7 +411,7 @@ export interface BuildCreateFromSourceParams {
   time_limit_s?: number;
   /** Values for this build only, by name; never returned. */
   env?: Record<string, string>;
-  /** Send the build to Google Play once it succeeds (needs `submissions:write`). */
+  /** Send the build to Google Play once it succeeds (an Android or Android TV app; needs `submissions:write`). */
   submit?: BuildSubmitSettings;
 }
 /** The form members of a build variable's file upload, as the API documents them. */

@@ -8,9 +8,11 @@ import {
   BuildsResource,
   DevicePoolsResource,
   PlayKeysResource,
+  AppStoreKeysResource,
   SessionsResource,
   SigningCredentialsResource,
   SubmissionsResource,
+  TestflightResource,
   UsageResource,
 } from './resources/account-scoped';
 import {
@@ -172,6 +174,8 @@ export class VibeView {
   readonly sessions: SessionsResource;
   /** The account's Google Play keys. */
   readonly playKeys: PlayKeysResource;
+  /** The account's App Store Connect API keys. */
+  readonly appStoreKeys: AppStoreKeysResource;
   /** The account's signing credentials (Android keystores). */
   readonly signingCredentials: SigningCredentialsResource;
   /** The account's build variables. */
@@ -180,6 +184,8 @@ export class VibeView {
   readonly builds: BuildsResource;
   /** The account's store submissions and their logs. */
   readonly submissions: SubmissionsResource;
+  /** An app's TestFlight settings in App Store Connect. */
+  readonly testflight: TestflightResource;
   /** The same object as `VibeView.webhooks`. */
   readonly webhooks: Webhooks = webhooks;
 
@@ -251,10 +257,12 @@ export class VibeView {
     this.usage = new UsageResource(this.#transport);
     this.sessions = new SessionsResource(this.#transport);
     this.playKeys = new PlayKeysResource(this.#transport);
+    this.appStoreKeys = new AppStoreKeysResource(this.#transport);
     this.signingCredentials = new SigningCredentialsResource(this.#transport);
     this.buildVariables = new BuildVariablesResource(this.#transport);
     this.builds = new BuildsResource(this.#transport);
     this.submissions = new SubmissionsResource(this.#transport);
+    this.testflight = new TestflightResource(this.#transport);
   }
 
   /** A client like this one that acts in `account` (sends `VibeView-Account`). */

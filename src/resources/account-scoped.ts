@@ -54,6 +54,10 @@ import type {
   SessionPresence,
   SessionRunAgentToolParams,
   PlayKeyUploadParams,
+  AppStoreKey,
+  AppStoreKeyCheck,
+  AppStoreKeyListParams,
+  AppStoreKeyUploadParams,
   SigningCredential,
   SigningCredentialChangeParams,
   SigningCredentialDeleted,
@@ -69,6 +73,18 @@ import type {
   SubmissionListParams,
   SubmissionLog,
   SubmissionLogParams,
+  SubmissionCheckParams,
+  SubmissionGroupsAddParams,
+  AppExportCompliance,
+  AppTestflight,
+  AppTestflightParams,
+  BetaReviewContact,
+  BetaReviewContactUpdateParams,
+  ExportComplianceParams,
+  TestflightGroup,
+  TestflightGroupCreateParams,
+  TestflightTestInformation,
+  TestInformationUpdateParams,
   UsageList,
   UsageListParams,
   BuildVariable,
@@ -212,13 +228,16 @@ export class AppsResource {
 
   /**
    * Registers an app of the account without uploading a binary (scope `apps:write`), so its
-   * first build can be made in VibeView: `key` is your own id of the app, `platform` `android`
-   * or `androidtv`. One app per key and platform: a repeat is that app with the new `name`
+   * first build can be made in VibeView: `key` is your own id of the app, `platform` `android`,
+   * `androidtv`, `ios` or `tvos` (`package_name` is the package name, or on `ios` and `tvos` the
+   * bundle id). One app per key and platform: a repeat is that app with the new `name`
    * and `package_name` (the first registration answers 201, a repeat 200; read
    * `lastResponse.status`). The package can change only while the app has no stored binary (an
    * upload or a build's output), no build in progress and no successful production build;
    * otherwise `409 package_name_locked`. `initial_build_number` raises the app's build-number
-   * counter so its next automatically numbered build gets at least that number.
+   * counter so its next automatically numbered build gets at least that number. Without it,
+   * numbering starts at 1: VibeView does not read the store's build numbers, so pass it for an
+   * app already in the store.
    */
   register(
     key: string,
@@ -341,6 +360,7 @@ function sourceForm(params: BuildCreateFromSourceParams): FormData | VibeViewErr
   form.append('artifact_path', params.artifact_path);
   form.append('distribution', params.distribution);
   if (params.node !== undefined) form.append('node', params.node);
+  if (params.xcode !== undefined) form.append('xcode', params.xcode);
   if (params.profile !== undefined) form.append('profile', params.profile);
   if (params.auto_increment !== undefined)
     form.append('auto_increment', params.auto_increment ? 'true' : 'false');
@@ -580,6 +600,69 @@ export class PlayKeysResource {
   }
 }
 
+/**
+ * The account's App Store Connect API keys (scopes `store_keys:metadata` to list,
+ * `store_keys:write` to upload, delete and check). Team keys only. The key file is never
+ * returned.
+ */
+export class AppStoreKeysResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists the account's App Store Connect keys, newest first. */
+  list(params?: AppStoreKeyListParams, options?: RequestOptions): PagePromise<List<AppStoreKey>> {
+    return this.#t.list(OPERATIONS.list_asc_keys, { query: params, options });
+  }
+
+  /**
+   * Uploads a team's App Store Connect API key under `name` (default `team`), checked with
+   * Apple first: nothing is saved unless Apple accepts it. An upload under a name the account
+   * already has replaces that key (the same id, answered `200`); a new name answers `201`. A
+   * file that is not a `.p8` key, or a key Apple refuses, answers `422 store_key_invalid`;
+   * no usable answer from Apple answers `503 store_unavailable` (try again). Each upload that
+   * reaches Apple counts toward the account's 10 store calls a minute, shared with key checks
+   * (`429 rate_limited`, `limit` `store_key_checks`).
+   */
+  upload(
+    params: AppStoreKeyUploadParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<AppStoreKey>> {
+    const file = params?.file;
+    let blob: Blob;
+    if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+    else if (typeof file === 'string' || file instanceof Uint8Array)
+      blob = new Blob([file], { type: 'application/octet-stream' });
+    else
+      return Promise.reject(
+        new VibeViewError('The file option must be a Blob, a Uint8Array or a string.'),
+      );
+    const form = new FormData();
+    if (params.name !== undefined) form.append('name', params.name);
+    form.append('issuer_id', params.issuer_id);
+    form.append('key_id', params.key_id);
+    form.append('file', blob, 'AuthKey.p8');
+    return this.#t.request(OPERATIONS.add_asc_key, { form, options });
+  }
+
+  /** Deletes one of the account's App Store Connect keys. */
+  del(key: string, options?: RequestOptions): Promise<APIResponse<StoreKeyDeleted>> {
+    return this.#t.request(OPERATIONS.delete_asc_key, { path: { public_id: key }, options });
+  }
+
+  /**
+   * Uses the key with Apple, now, and returns what Apple answered and, for an accepted key,
+   * what Apple let it read (`capabilities`: the team's apps, TestFlight groups and
+   * certificates; a read is not a write).
+   */
+  check(key: string, options?: RequestOptions): Promise<APIResponse<AppStoreKeyCheck>> {
+    return this.#t.request(OPERATIONS.test_asc_key, { path: { public_id: key }, options });
+  }
+}
+
 /** The file name in a `Content-Disposition` header (its `filename*` UTF-8 form first). */
 function dispositionFilename(header: string | undefined): string | null {
   if (header === undefined) return null;
@@ -618,10 +701,12 @@ export class BuildsResource {
   /**
    * Queues a build of one of the account's own apps (`app`) from a revision of a build
    * template shared with you (`source`), and returns it, `queued`. `env` gives values for
-   * names the revision declares, for this build only; they are never returned. `submit`
-   * sends the build to Google Play once it succeeds (needs `submissions:write`). Sent with an
-   * `Idempotency-Key` (yours, or one the client makes), so a retry never queues a second
-   * build.
+   * names the revision declares, for this build only; they are never returned. Android,
+   * Android TV, iOS and Apple TV apps build; an iOS or Apple TV build counts Mac build minutes
+   * and needs a contract with Mac builds (`403 capability_disabled`). `submit` sends the build
+   * to Google Play once it succeeds, or with `store: 'app_store'` an iOS or Apple TV build to
+   * TestFlight (needs `submissions:write`). Sent with an `Idempotency-Key` (yours, or one the client makes), so a
+   * retry never queues a second build.
    */
   createFromTemplate(
     params: BuildCreateFromTemplateParams,
@@ -634,10 +719,13 @@ export class BuildsResource {
    * Queues a build of one of the account's own apps (`app`) from its own project, sent as
    * `source` (a gzip-compressed tar archive; the whole request at most 500 MB), and returns it, `queued`, its
    * `source` `{ type: 'upload' }`. `command` runs at the archive's top level and leaves its
-   * file at `artifact_path`; `distribution` `production` is signed with the account's keystore,
-   * `simulator` becomes a new build of the app. The account's and the app's variables apply,
-   * `env` adds values for this build only (never returned). `submit` sends the build to Google
-   * Play once it succeeds (needs `submissions:write`). The archive is removed once the build
+   * file at `artifact_path`; `distribution` `production` is signed with the account's keystore
+   * (an iOS or Apple TV app: its Apple distribution certificate), `simulator` becomes a new build
+   * of the app. `xcode` picks the Xcode version of an iOS or Apple TV build, which counts Mac
+   * build minutes and needs a contract with Mac builds (`403 capability_disabled`). The account's
+   * and the app's variables apply, `env` adds values for this build only (never returned).
+   * `submit` sends the build to Google Play once it succeeds, or with `store: 'app_store'` an
+   * iOS or Apple TV build to TestFlight (needs `submissions:write`). The archive is removed once the build
    * ends. Sent with an `Idempotency-Key`, so a retry never queues a second build; `timeoutMs`
    * defaults to 10 minutes here.
    */
@@ -727,8 +815,13 @@ export class SubmissionsResource {
    * Sends one of the account's builds (`build`: a succeeded production Android or Android TV
    * build) to a Google Play `track`, uploaded with the account's own Google Play key (the one
    * named `play_key`, else its only key, or the one named `play`), and returns the
-   * submission, `queued`. Sent with an `Idempotency-Key` (yours, or one the client makes), so
-   * a retry never uploads twice. An account of a test partner submits to `internal` only.
+   * submission, `queued`. With `store: 'app_store'`, sends a succeeded production iOS or Apple
+   * TV build to TestFlight instead: uploaded with the account's App Store Connect key (`asc_key`,
+   * else its only key), to the TestFlight groups named in `beta_groups` (none: uploaded only),
+   * with `release_notes` (What to Test) and `uses_non_exempt_encryption`. Sent with an
+   * `Idempotency-Key` (yours, or one the client makes), so a retry never uploads twice. An
+   * account of a test partner submits to Google Play's `internal` track and to internal
+   * TestFlight groups only.
    */
   create(
     params: SubmissionCreateParams,
@@ -762,12 +855,173 @@ export class SubmissionsResource {
       options,
     });
   }
+
+  /**
+   * Check again: looks at a TestFlight submission again now, after the developer account fixed
+   * what it waits for (a distribution goes on; a waiting upload is tried again). Answers `202`
+   * with the submission; follow its `status`. At most once every 30 seconds per submission. A
+   * submission not in a state for it answers `409 submission_state_conflict`.
+   */
+  check(
+    submission: string,
+    params?: SubmissionCheckParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Submission>> {
+    return this.#t.request(OPERATIONS.check_submission, {
+      path: { public_id: submission },
+      body: params ?? {},
+      options,
+    });
+  }
+
+  /**
+   * Stop: cancels a TestFlight submission whose upload still waits (`status` `cancelled`, the
+   * build can be sent again); past the upload, VibeView stops following the distribution
+   * (`state` `stopped`). Apple is told nothing; an uploaded build stays in TestFlight.
+   */
+  stop(submission: string, options?: RequestOptions): Promise<APIResponse<Submission>> {
+    return this.#t.request(OPERATIONS.stop_submission, {
+      path: { public_id: submission },
+      body: {},
+      options,
+    });
+  }
+
+  /** The TestFlight groups of a finished distribution's app, by name, each `added` or not. */
+  listTestflightGroups(
+    submission: string,
+    options?: RequestOptions,
+  ): Promise<APIResponse<List<TestflightGroup>>> {
+    return this.#t.request(OPERATIONS.list_submission_beta_groups, {
+      path: { public_id: submission },
+      options,
+    });
+  }
+
+  /**
+   * Sends a build whose TestFlight distribution finished to more of the app's groups (by name),
+   * or sets new What to Test notes, without uploading it again. Sent with an `Idempotency-Key`.
+   * An account of a test partner sends to internal groups only.
+   */
+  addTestflightGroups(
+    submission: string,
+    params: SubmissionGroupsAddParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Submission>> {
+    return this.#t.request(OPERATIONS.add_submission_beta_groups, {
+      path: { public_id: submission },
+      body: params,
+      options,
+    });
+  }
 }
 
 /**
+ * An app's TestFlight settings in App Store Connect (scopes `submissions:read` to read,
+ * `submissions:write` to change): the export-compliance answer, test information per language,
+ * the Beta App Review contact and groups. Each call that reaches App Store Connect counts toward
+ * the account's 10 store calls a minute.
+ */
+export class TestflightResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Reads an app's TestFlight details (never the review sign-in password). */
+  retrieve(
+    app: string,
+    params?: AppTestflightParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<AppTestflight>> {
+    return this.#t.request(OPERATIONS.get_app_testflight, {
+      path: { app_id: app },
+      query: params,
+      options,
+    });
+  }
+
+  /** Sets one language's test information; only the members sent change. */
+  setTestInformation(
+    app: string,
+    params: TestInformationUpdateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<TestflightTestInformation>> {
+    return this.#t.request(OPERATIONS.set_app_beta_test_information, {
+      path: { app_id: app },
+      body: params,
+      options,
+    });
+  }
+
+  /**
+   * Sets the Beta App Review contact and sign-in account. `demo_account_password` is sent to
+   * Apple and never returned (`demo_account_password_set` says whether Apple has one).
+   */
+  setReviewContact(
+    app: string,
+    params: BetaReviewContactUpdateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<BetaReviewContact>> {
+    return this.#t.request(OPERATIONS.set_app_beta_review_contact, {
+      path: { app_id: app },
+      body: params,
+      options,
+    });
+  }
+
+  /**
+   * Creates a TestFlight group of the app. Sent with an `Idempotency-Key`. An account of a test
+   * partner creates internal groups only.
+   */
+  createGroup(
+    app: string,
+    params: TestflightGroupCreateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<TestflightGroup>> {
+    return this.#t.request(OPERATIONS.create_app_beta_group, {
+      path: { app_id: app },
+      body: params,
+      options,
+    });
+  }
+
+  /**
+   * Saves the app's export-compliance answer; its submissions waiting on it go on. Asks Apple
+   * nothing.
+   */
+  setExportCompliance(
+    app: string,
+    params: ExportComplianceParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<AppExportCompliance>> {
+    return this.#t.request(OPERATIONS.set_app_export_compliance, {
+      path: { app_id: app },
+      body: params,
+      options,
+    });
+  }
+}
+
+/** A file option as a `Blob`: a `Blob` (a `File`) as is, bytes wrapped; anything else undefined. */
+function asBlob(file: unknown): Blob | undefined {
+  if (typeof Blob !== 'undefined' && file instanceof Blob) return file;
+  if (file instanceof Uint8Array) return new Blob([file], { type: 'application/octet-stream' });
+  return undefined;
+}
+
+/**
+ * How long `signingCredentials.generate` waits by default: an Apple certificate's generate asks
+ * App Store Connect several times and takes about 48 seconds at worst.
+ */
+const GENERATE_TIMEOUT_MS = 60 * 1000;
+
+/**
  * The account's signing credentials (scopes `signing:metadata` to list, `signing:write` to
- * upload, generate and delete): Android upload keystores. A keystore file or its passwords
- * are never returned.
+ * upload, generate and delete): Android upload keystores and Apple distribution certificates
+ * with their App Store profiles. A file or a password is never returned.
  */
 export class SigningCredentialsResource {
   readonly #t: Transport;
@@ -786,29 +1040,43 @@ export class SigningCredentialsResource {
   }
 
   /**
-   * Uploads an Android upload keystore and its passwords under `name`, for one of the
-   * account's own apps (`app`) or for every app of the account. An upload under a name the
-   * scope already has replaces that keystore (the same id, answered `200`); a new name
-   * answers `201`. A refused password or file answers `422 signing_credential_invalid`.
+   * Uploads a signing credential under `name`: an Android upload keystore and its passwords,
+   * for one of the account's own Android or Android TV apps (`app`) or for every app of the
+   * account; or an Apple distribution certificate (`file`, a .p12 with its private key), its
+   * `p12_password` and the app's App Store profile (`profile`), for one of the account's iOS or
+   * tvOS apps (`app`, required). The app's platform decides the kind. An upload under a name the
+   * scope already has replaces that credential of the same kind (the same id, answered `200`);
+   * a new name answers `201`. A refused password or file answers `422
+   * signing_credential_invalid` with `field` naming the member.
    */
   upload(
     params: SigningCredentialUploadParams,
     options?: RequestOptions,
   ): Promise<APIResponse<SigningCredential>> {
-    const file = params?.file;
-    let blob: Blob;
-    if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
-    else if (file instanceof Uint8Array)
-      blob = new Blob([file], { type: 'application/octet-stream' });
-    else
+    const blob = asBlob(params?.file);
+    if (blob === undefined)
       return Promise.reject(new VibeViewError('The file option must be a Blob or a Uint8Array.'));
+    const profile = params.profile === undefined ? undefined : asBlob(params.profile);
+    if (params.profile !== undefined && profile === undefined)
+      return Promise.reject(
+        new VibeViewError('The profile option must be a Blob or a Uint8Array.'),
+      );
     const form = new FormData();
     form.append('name', params.name);
-    if (params.app !== undefined && params.app !== null) form.append('app', params.app);
-    form.append('store_password', params.store_password);
-    form.append('key_password', params.key_password);
-    form.append('key_alias', params.key_alias);
-    form.append('file', blob, 'upload-keystore.p12');
+    for (const member of [
+      'app',
+      'kind',
+      'store_password',
+      'key_password',
+      'key_alias',
+      'p12_password',
+    ] as const) {
+      const value = params[member];
+      if (value !== undefined && value !== null) form.append(member, value);
+    }
+    const apple = params.p12_password !== undefined && params.p12_password !== null;
+    form.append('file', blob, apple ? 'certificate.p12' : 'upload-keystore.p12');
+    if (profile !== undefined) form.append('profile', profile, 'profile.mobileprovision');
     const query =
       params.confirm_signing_material_loss === undefined
         ? undefined
@@ -817,21 +1085,35 @@ export class SigningCredentialsResource {
   }
 
   /**
-   * VibeView makes a new Android upload keystore for the account. The answer is its
-   * metadata only: the keystore and its passwords are never returned to your server. A name
-   * the scope already has answers `409 signing_credential_exists` (not retried); while another
-   * request is creating that name, `409 signing_credential_busy` is retried after
-   * `Retry-After`. The client sends an `Idempotency-Key`, so a retry never makes a second
-   * keystore.
+   * VibeView makes a new signing credential for the account: an Android upload keystore, or,
+   * for an iOS or tvOS app, an Apple distribution certificate and App Store profile made in
+   * the customer's Apple team with the account's App Store Connect key (`asc_key`, its name;
+   * omitted, the account's only key; this needs `store_keys:write` as well as `signing:write`).
+   * The answer is its metadata only: the files and passwords
+   * are never returned to your server. A name the scope already has answers `409
+   * signing_credential_exists` (not retried); while another request is creating that name,
+   * `409 signing_credential_busy` is retried after `Retry-After`. An Apple generate reaches
+   * Apple: a team at Apple's certificate limit answers `409 apple_certificate_limit`, no usable
+   * answer `503 store_unavailable` (retried), and while another generate makes the team's
+   * certificate `409 signing_credential_busy` (retried). The client sends an `Idempotency-Key`,
+   * so a retry never makes a second credential. `timeoutMs` defaults to 60 seconds here.
    */
   generate(
     params: SigningCredentialGenerateParams,
     options?: RequestOptions,
   ): Promise<APIResponse<SigningCredential>> {
-    return this.#t.request(OPERATIONS.generate_signing_credential, { body: params, options });
+    return this.#t.request(OPERATIONS.generate_signing_credential, {
+      body: params,
+      options: { ...options, timeoutMs: options?.timeoutMs ?? GENERATE_TIMEOUT_MS },
+    });
   }
 
-  /** Deletes one of the account's signing credentials. */
+  /**
+   * Deletes one of the account's signing credentials. With `revoke_certificate: true`, an Apple
+   * certificate VibeView generated (never exported, held by no other credential) is first
+   * revoked in the customer's Apple team (this needs `store_keys:write` too); if Apple does not
+   * answer, nothing is deleted.
+   */
   del(
     credential: string,
     params?: SigningCredentialChangeParams,

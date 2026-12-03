@@ -16,6 +16,12 @@ const submission: Submission = {
   play_key: 'release',
   version_code: 42,
   version_name: '1.4.2',
+  asc_key: null,
+  beta_groups: null,
+  release_notes: null,
+  export_compliance: null,
+  needs_action_reason: null,
+  build_number: null,
   created: 1764072000,
   finished: 1764072190,
   livemode: false,
@@ -92,6 +98,66 @@ describe('submissions', () => {
     });
     expect(seen.headers['idempotency-key']).toMatch(/.+/);
     expect(seen.headers['vibeview-account']).toBe(ORG);
+  });
+
+  it('sends an iOS build to TestFlight with the App Store shape', async () => {
+    const testflight: Submission = {
+      ...submission,
+      store: 'app_store',
+      track: 'testflight',
+      play_key: null,
+      status: 'needs_action',
+      state: 'needs_action',
+      version_code: null,
+      version_name: '2.0',
+      asc_key: 'team',
+      beta_groups: [{ name: 'QA', internal: true, state: 'pending' }],
+      release_notes: 'Try the new checkout',
+      export_compliance: { uses_non_exempt_encryption: false, source: 'submission' },
+      needs_action_reason: 'apple_app_not_found',
+      build_number: '17',
+      finished: null,
+    };
+    const api = await fakeApi([{ status: 201, body: testflight }]);
+    const out = await testClient(api, { account: ORG }).client.submissions.create({
+      build: 'Rb4kT9wQxZ',
+      store: 'app_store',
+      asc_key: 'team',
+      beta_groups: ['QA'],
+      release_notes: 'Try the new checkout',
+      uses_non_exempt_encryption: false,
+    });
+    expect(out.needs_action_reason).toBe('apple_app_not_found');
+    expect(out.beta_groups?.[0]?.internal).toBe(true);
+    expect(JSON.parse(api.seen[0]!.body)).toEqual({
+      build: 'Rb4kT9wQxZ',
+      store: 'app_store',
+      asc_key: 'team',
+      beta_groups: ['QA'],
+      release_notes: 'Try the new checkout',
+      uses_non_exempt_encryption: false,
+    });
+    expect(api.seen[0]!.headers['idempotency-key']).toMatch(/.+/);
+  });
+
+  it('surfaces beta_group_not_found as a known code', async () => {
+    const api = await fakeApi([
+      {
+        status: 422,
+        body: errorBody(
+          'beta_group_not_found',
+          'beta_groups: the app has no TestFlight group named Nope in App Store Connect.',
+          { field: 'beta_groups' },
+        ),
+      },
+    ]);
+    await expect(
+      testClient(api, { account: ORG }).client.submissions.create({
+        build: 'Rb4kT9wQxZ',
+        store: 'app_store',
+        beta_groups: ['Nope'],
+      }),
+    ).rejects.toMatchObject({ status: 422, code: 'beta_group_not_found' });
   });
 
   it('surfaces a test partner refused a track other than internal', async () => {

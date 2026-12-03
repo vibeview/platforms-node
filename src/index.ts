@@ -9,6 +9,14 @@ export {
 } from './errors';
 export { ERROR_CODES, type ErrorCode, type KnownErrorCode } from './generated/error-codes';
 export { EVENT_TYPES, type EventType, type KnownEventType } from './generated/event-types';
+export {
+  NEEDS_ACTION_REASONS,
+  SUBMISSION_FAILURE_REASONS,
+  type KnownNeedsActionReason,
+  type KnownSubmissionFailureReason,
+  type NeedsActionReason,
+  type SubmissionFailureReason,
+} from './generated/submission-reasons';
 export type { OnAlreadyCreated } from './idempotency';
 export type { Item, ListBody, Page, PageMethods, PagePromise } from './pagination';
 export { AccountsResource, TokensResource } from './resources/accounts';
@@ -23,9 +31,11 @@ export {
   CollabResource,
   DevicePoolsResource,
   PlayKeysResource,
+  AppStoreKeysResource,
   SessionsResource,
   SigningCredentialsResource,
   SubmissionsResource,
+  TestflightResource,
   UsageResource,
 } from './resources/account-scoped';
 export {
@@ -93,12 +103,18 @@ export type {
   LastResponse,
   Partner,
   PlayKeyUploadParams,
+  AppStoreKey,
+  AppStoreKeyCheck,
+  AppStoreKeyListParams,
+  AppStoreKeyUploadParams,
   SigningCredential,
   SigningCredentialChangeParams,
   SigningCredentialDeleted,
   SigningCredentialGenerateParams,
   SigningCredentialListParams,
   SigningCredentialUploadParams,
+  AndroidKeystoreUploadParams,
+  AppleCertificateUploadParams,
   List,
   PartnerUsageListParams,
   RequestOptions,
@@ -125,6 +141,18 @@ export type {
   SubmissionListParams,
   SubmissionLog,
   SubmissionLogParams,
+  SubmissionCheckParams,
+  SubmissionGroupsAddParams,
+  AppExportCompliance,
+  AppTestflight,
+  AppTestflightParams,
+  BetaReviewContact,
+  BetaReviewContactUpdateParams,
+  ExportComplianceParams,
+  TestflightGroup,
+  TestflightGroupCreateParams,
+  TestflightTestInformation,
+  TestInformationUpdateParams,
   BuildVariable,
   BuildVariableDeleted,
   BuildVariableListParams,

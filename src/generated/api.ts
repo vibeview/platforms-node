@@ -147,7 +147,7 @@ export interface paths {
     get?: never;
     /**
      * Register an app
-     * @description Registers an app of the account without uploading a binary, so its first build can be made in VibeView: `key` is your own id of the app (1 to 160 letters, digits, `.`, `_`, `:` or `-`, starting with a letter or digit), `platform` `android` or `androidtv` (any other is 422 `invalid_request` naming `platform`). One app per key and platform: a repeat with the same key and platform is that app (200), with `name` and `package_name` set to the new values; the first registration is 201 and sends `app.registered`. The package can change only while the app has no stored binary (an upload or a build's output), no build in progress and no successful production build; otherwise 409 `package_name_locked`. A build of the account's app (production or simulator) whose package is not the app's `package_name` fails, whether the app was registered or uploaded. `initial_build_number` raises the app's build-number counter so its next automatically numbered build gets at least that number (it never lowers it). An app the account's app rules do not allow is 403 `app_blocked`. While another request changes the app, 503 `busy` (retry after `Retry-After`). Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities. A repeat is the same app, so it is safe to retry; an `Idempotency-Key` is also accepted.
+     * @description Registers an app of the account without uploading a binary, so its first build can be made in VibeView: `key` is your own id of the app (1 to 160 letters, digits, `.`, `_`, `:` or `-`, starting with a letter or digit), `platform` `android`, `androidtv`, `ios` or `tvos` (any other is 422 `invalid_request` naming `platform`). An iOS app and an Apple TV app of one bundle id are two apps, one per platform. One app per key and platform: a repeat with the same key and platform is that app (200), with `name` and `package_name` set to the new values; the first registration is 201 and sends `app.registered`. The package can change only while the app has no stored binary (an upload or a build's output), no build in progress and no successful production build; otherwise 409 `package_name_locked`. A build of the account's app (production or simulator) whose package or bundle id is not the app's `package_name` fails, whether the app was registered or uploaded (compared exactly, character for character). `initial_build_number` raises the app's build-number counter so its next automatically numbered build gets at least that number (it never lowers it); without it numbering starts at 1, since VibeView does not read the store's build numbers. An app the account's app rules do not allow is 403 `app_blocked`. While another request changes the app, 503 `busy` (retry after `Retry-After`). Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities. A repeat is the same app, so it is safe to retry; an `Idempotency-Key` is also accepted.
      */
     put: operations['register_app'];
     post?: never;
@@ -215,6 +215,106 @@ export interface paths {
      * @description Stores a new runnable build of one of the account's own apps (201, the app build). An app the account does not own (another account's, or one shared with your partner) is 404 `app_not_found`; a build of another package than the app's is 409 `package_mismatch`. The same file and version already stored answers that app build (200) and sends nothing; a file whose earlier copy expired is stored again under its id (201). A file of another kind (a TV web package, a Roku channel, a device build) is 422 `unsupported_platform`, naming the accepted files; a file of an accepted kind that is not a readable build of it is 422 `invalid_app_file`; a build no device VibeView offers can run is 422 `app_build_not_runnable` (the message says why); over 500 MB is 413 `file_too_large`; an app the account's app rules do not allow is 403 `app_blocked`; no room left in the account's storage is 403 `storage_limit_reached`. While another request changes the app, 503 `busy` (retry after `Retry-After`). The file is never repeated in an error. Sends `app.uploaded` for a new file (not for an identical one). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same file) replays the first answer, a refusal that can change (`storage_limit_reached`, `busy`) is not kept, and another file or member with the same key is 422 `idempotency_key_reused`. Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities.
      */
     post: operations['upload_build'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/apps/{app_id}/export-compliance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Answer export compliance for an app
+     * @description Saves the app's export-compliance answer (whether it uses encryption that is not exempt) for its TestFlight submissions: the app's submissions waiting on it (`needs_action_reason` `export_compliance_required`) go on at once, and its later builds use it when their own `ITSAppUsesNonExemptEncryption` does not answer. Asks Apple nothing; safe to repeat. Only for one of the account's own iOS or Apple TV apps: another app is 404 `app_not_found`, another platform 422 `unsupported_platform`.
+     */
+    put: operations['set_app_export_compliance'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/apps/{app_id}/testflight': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an app's TestFlight details
+     * @description The app's TestFlight details in App Store Connect: its test information per language, the Beta App Review contact (never the sign-in password) and its groups. Read with the account's App Store Connect key (`asc_key`, its name; without it the account's only key: none, or several, is 409 `store_key_required`; a name the account has no key of 404 `store_key_not_found`). Asks App Store Connect: one of the account's store calls (10 a minute; `limit` `store_key_checks`). No app record for the app's bundle id is 409 `apple_app_not_found`; App Store Connect refusing the key 422 `store_key_invalid`, the team's agreements missing 409 `apple_agreement_required`, no answer 503 `store_unavailable`; any part App Store Connect does not answer once the app is found is 503 `store_unavailable` too (never half an answer; retry later). Only for one of the account's own iOS or Apple TV apps: another app is 404 `app_not_found`, another platform 422 `unsupported_platform`.
+     */
+    get: operations['get_app_testflight'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/apps/{app_id}/testflight/groups': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create a TestFlight group
+     * @description Creates a TestFlight group of the app in App Store Connect (never one that gets every build, never a public link). An account of a test partner creates internal groups only (else 403 `submission_not_allowed_on_test`, `field` `internal`). A name the app already has (ignoring case) is 409 `beta_group_exists`, whose `group` is that group (a create whose answer was lost can carry on). Adding testers stays in App Store Connect. The key, the store call and Apple's answers are as for the app's TestFlight details. Send an `Idempotency-Key`: a retry with it replays the first answer without asking Apple again.
+     */
+    post: operations['create_app_beta_group'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/apps/{app_id}/testflight/review-contact': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set an app's Beta App Review contact
+     * @description Sets who Apple's Beta App Review contacts and the sign-in account its reviewers use. Only the members sent change; a contact value App Store Connect has cannot be emptied; `demo_account_required` `true` needs a user name and a password at Apple (sent now or set before), `false` clears the account at Apple. `demo_account_password` is write-only: sent to Apple, never stored by VibeView, never returned and never repeated in an error (`demo_account_password_set` says whether Apple has one). A value refused is 422 `invalid_request` naming it. Safe to repeat. The key, the store call and Apple's answers are as for the app's TestFlight details.
+     */
+    put: operations['set_app_beta_review_contact'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/apps/{app_id}/testflight/test-info': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set an app's TestFlight test information
+     * @description Sets one language's TestFlight test information in App Store Connect (`locale`): a new language needs a `description`; only the members sent change, and a value App Store Connect has cannot be emptied. A value refused before App Store Connect is asked is 422 `invalid_request` naming it; App Store Connect refusing the change is 422 `invalid_request`. Safe to repeat. The key, the store call and Apple's answers are as for the app's TestFlight details; a key whose role cannot make the change is 422 `store_key_invalid` (App Manager or Admin needed).
+     */
+    put: operations['set_app_beta_test_information'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -340,7 +440,7 @@ export interface paths {
     put?: never;
     /**
      * Build an app from its source
-     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from the project archive sent as `source` (a gzip-compressed tar, the whole request at most 500 MB: 413 `file_too_large` beyond, 422 `invalid_request` (`field` `source`) when it is not gzip-compressed). The build runs `command` at the archive's top level on the app's platform (Android or Android TV; another is 422 `invalid_request`, `field` `app`) and takes the file at `artifact_path`. `distribution` decides what it makes: `production` a store file signed with the account's keystore (the build's `artifact`; 409 `signing_not_ready` without a usable one), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it). The account's and the app's variables apply; `env` (JSON text) adds values for this build only (a reserved or invalid name is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). The account's build minutes left this period must cover it (403 `build_minutes_exhausted`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (JSON text) sends the build to Google Play once it succeeds, as for a template build: `submissions:write` (403 `insufficient_scope`, `field` `submit`), a contract with submissions (403 `capability_disabled`), the `internal` track only for an account of a test partner, and a Google Play key of the account now (404 `store_key_not_found`, 409 `store_key_required`). Each is answered before the build exists. The archive is removed once the build ends. Answers the queued build, 201, its `source` `{"type": "upload"}`. Send an `Idempotency-Key`: a retry with it and the same fields and file replays the first answer and never queues a second build; another body or file with the same key is 422 `idempotency_key_reused`.
+     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from the project archive sent as `source` (a gzip-compressed tar, the whole request at most 500 MB: 413 `file_too_large` beyond, 422 `invalid_request` (`field` `source`) when it is not gzip-compressed). The build runs `command` at the archive's top level on the app's platform (Android, Android TV, iOS or Apple TV; another is 422 `invalid_request`, `field` `app`) and takes the file at `artifact_path`. An iOS or Apple TV build runs on the Mac builders (`xcode` picks the Xcode version: one not offered, or `xcode` for an Android app, is 422 `invalid_request`, `field` `xcode`), counts the account's Mac build minutes and needs a contract with Mac builds (403 `capability_disabled`, `field` `app`, before the signing, builder and minutes checks). `distribution` decides what it makes: `production` a store file signed with the account's keystore, or for an iOS or Apple TV app with its Apple distribution certificate (the build's `artifact`; 409 `signing_not_ready` without a usable one), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it). The account's and the app's variables apply; `env` (JSON text) adds values for this build only (a reserved or invalid name is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). The account's build minutes of the build's kind left this period must cover it (403 `build_minutes_exhausted`, whose `unit` is `build_minutes` or `build_minutes_mac`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (JSON text; an Android or Android TV app only, otherwise 422 `invalid_request`, `field` `submit`) sends the build to Google Play once it succeeds, as for a template build: `submissions:write` (403 `insufficient_scope`, `field` `submit`), a contract with submissions (403 `capability_disabled`), the `internal` track only for an account of a test partner, and a Google Play key of the account now (404 `store_key_not_found`, 409 `store_key_required`). Each is answered before the build exists. The archive is removed once the build ends. Answers the queued build, 201, its `source` `{"type": "upload"}`. Send an `Idempotency-Key`: a retry with it and the same fields and file replays the first answer and never queues a second build; another body or file with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_build_from_source'];
     delete?: never;
@@ -360,7 +460,7 @@ export interface paths {
     put?: never;
     /**
      * Build an app from a template
-     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from a revision of a build template shared with your partner (`source`; a template not shared, or deleted, is 404 `template_not_found`, a revision it does not have 404 `template_revision_not_found`). The app's platform picks the revision's platform entry; a revision with none for it is 422 `invalid_request` (`field` `app`). The entry's `distribution` decides what the build makes: `production` a signed store file (the build's `artifact`), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it), never signed. `env` names only names the revision declares (another is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). A production build needs a usable signing credential for the app (409 `signing_not_ready`). The account's build minutes left this period must cover it (403 `build_minutes_exhausted`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` sends the build to Google Play once it succeeds: it needs `submissions:write` (403 `insufficient_scope`, `field` `submit`) and a contract with submissions (403 `capability_disabled`); an account of a test partner sends to the `internal` track only (403 `submission_not_allowed_on_test`, `field` `submit.track`); the account's Google Play key must exist now (404 `store_key_not_found`, `field` `submit.play_key`, for a name it has no key of; 409 `store_key_required` for no key, or several and none named `play`). Each is answered before the build exists. Answers the queued build, 201. Send an `Idempotency-Key`: a retry with it replays the first answer and never queues a second build; another body with the same key is 422 `idempotency_key_reused`.
+     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from a revision of a build template shared with your partner (`source`; a template not shared, or deleted, is 404 `template_not_found`, a revision it does not have 404 `template_revision_not_found`). The app's platform picks the revision's platform entry; a revision with none for it is 422 `invalid_request` (`field` `app`). Android, Android TV, iOS and Apple TV apps build; an iOS or Apple TV build runs on the Mac builders, counts the account's Mac build minutes and needs a contract with Mac builds (403 `capability_disabled`, `field` `app`, before the signing, builder and minutes checks). The entry's `distribution` decides what the build makes: `production` a signed store file (the build's `artifact`: an `.aab` or `.apk`, or an `.ipa`), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it), never signed. `env` names only names the revision declares (another is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). A production build needs a usable signing credential for the app: a keystore, or for an iOS or Apple TV app its Apple distribution certificate (409 `signing_not_ready`; the message says what is missing). The account's build minutes of the build's kind left this period must cover it (403 `build_minutes_exhausted`, whose `unit` is `build_minutes` or `build_minutes_mac`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (an Android or Android TV app only; otherwise 422 `invalid_request`, `field` `submit`) sends the build to Google Play once it succeeds: it needs `submissions:write` (403 `insufficient_scope`, `field` `submit`) and a contract with submissions (403 `capability_disabled`); an account of a test partner sends to the `internal` track only (403 `submission_not_allowed_on_test`, `field` `submit.track`); the account's Google Play key must exist now (404 `store_key_not_found`, `field` `submit.play_key`, for a name it has no key of; 409 `store_key_required` for no key, or several and none named `play`). Each is answered before the build exists. Answers the queued build, 201. Send an `Idempotency-Key`: a retry with it replays the first answer and never queues a second build; another body with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_build_from_template'];
     delete?: never;
@@ -552,8 +652,8 @@ export interface paths {
      *     sent change; ``build_time_limit_s: null`` goes back to the contract's),
      *     ``period_anchor_day`` (a change cuts the current period; 409
      *     ``period_change_blocked`` while a session or build from before it still runs) and
-     *     ``extra.streaming_minutes`` / ``extra.build_minutes`` (what is left of the extra minutes
-     *     in the current period from now on; 409 ``extra_not_applicable`` for streaming minutes
+     *     ``extra.streaming_minutes`` / ``extra.build_minutes`` / ``extra.build_minutes_mac`` (what
+     *     is left of the extra minutes in the current period from now on; 409 ``extra_not_applicable`` for streaming minutes
      *     under an unlimited monthly limit). The ``external_ref`` never changes.
      */
     patch: operations['update_account'];
@@ -570,17 +670,18 @@ export interface paths {
     put?: never;
     /**
      * Add Extra Minutes
-     * @description Give the account extra streaming minutes, extra build minutes or both for one period:
-     *     each used only once the period's monthly minutes of its kind are used up, and ending with
-     *     it. Additive: each call adds ``streaming_minutes`` and/or ``build_minutes`` (each 1 to
-     *     100,000; a period's total of each at most 1,000,000; both sent: both land or neither), so
+     * @description Give the account extra streaming, build or Mac build minutes for one period: each used
+     *     only once the period's monthly minutes of its kind are used up, and ending with it.
+     *     Additive: each call adds ``streaming_minutes``, ``build_minutes`` and/or
+     *     ``build_minutes_mac`` (each 1 to 100,000; a period's total of each at most 1,000,000; more
+     *     than one sent: all land or none), so
      *     send an ``Idempotency-Key`` (a repeat returns the first answer and adds nothing).
      *     ``period_start`` (unix seconds) defaults to the current period; the previous period's
      *     start is accepted while a session that started in it still runs (streaming minutes;
      *     ``session.cutoff_warning`` names it) or a build created in it has not finished (build
-     *     minutes). Answers the account, its ``extra`` being what is left in that period. 409
-     *     ``extra_not_applicable`` for streaming minutes when ``streaming_minutes_per_month`` is
-     *     ``"unlimited"``.
+     *     minutes; a Mac build for Mac build minutes). Answers the account, its ``extra`` being
+     *     what is left in that period. 409 ``extra_not_applicable`` for streaming minutes when
+     *     ``streaming_minutes_per_month`` is ``"unlimited"``.
      */
     post: operations['add_extra_minutes'];
     delete?: never;
@@ -1153,10 +1254,74 @@ export interface paths {
     get: operations['list_signing_credentials'];
     put?: never;
     /**
-     * Upload an Android keystore
-     * @description Stores an Android upload keystore and its passwords in the account, under `name`, for one of the account's own Android or Android TV apps (`app`) or for every app of the account (no `app`). An upsert by name and scope: uploading under a name the scope already has replaces that credential's Android keystore and answers 200 with the same id; a new name answers 201; a name held by another kind of credential is 409 `signing_credential_exists`. A PKCS#12 keystore must open with `store_password` (`key_password` must be the same value), hold exactly one key entry whose alias is `key_alias` (compared ignoring case), declare no key-derivation count above 5,000,000, and hold a certificate valid until at least 2033-10-22 (Google Play's rule). A JKS or JCEKS keystore is refused (`field` `file`): convert it with `keytool -importkeystore -srckeystore <file>.jks -destkeystore <file>.p12 -deststoretype PKCS12`. A keystore that fails these, a password with a line break, a file over 256 KB, or a new name in a scope that already holds 50 credentials is 422 `signing_credential_invalid`, with `field` naming the member at fault (none for a full scope); the file and the passwords are never returned and never repeated in an error. An `app` the account does not own is 404 `app_not_found`; an app that is not Android or Android TV 422 `invalid_request` (`field` `app`). Replacing a generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same file) replays the first answer; anything else with the same key is 422 `idempotency_key_reused`.
+     * Upload a signing credential
+     * @description Stores a signing credential in the account under `name`: an Android upload keystore and its passwords, for one of the account's own Android or Android TV apps (`app`) or for every app of the account (no `app`); or an Apple distribution certificate (`file`, a .p12 with its private key), its `p12_password` and the app's App Store profile (`profile`), for one of the account's own iOS or tvOS apps (`app`, required). The app's platform decides the kind; a `kind` that does not fit it, or members of the other kind, are 422 `invalid_request`. An upsert by name and scope: uploading under a name the scope already has replaces that credential if it is of the same kind and answers 200 with the same id; a new name answers 201; a name held by another kind of credential is 409 `signing_credential_exists`. A PKCS#12 keystore must open with `store_password` (`key_password` must be the same value), hold exactly one key entry whose alias is `key_alias` (compared ignoring case), declare no key-derivation count above 5,000,000, and hold a certificate valid until at least 2033-10-22 (Google Play's rule). A JKS or JCEKS keystore is refused (`field` `file`): convert it with `keytool -importkeystore -srckeystore <file>.jks -destkeystore <file>.p12 -deststoretype PKCS12`. An Apple .p12 must open with `p12_password`, hold the private key of an Apple distribution certificate that has not expired; the profile must be an App Store profile of the app's platform that has not expired, includes that certificate and is for exactly the app's bundle id (a wildcard profile is refused). A credential that fails these, a password with a line break, a file over 256 KB, or a new name in a scope that already holds 50 credentials is 422 `signing_credential_invalid`, with `field` naming the member at fault (none for a full scope); the files and the passwords are never returned and never repeated in an error. An `app` the account does not own is 404 `app_not_found`; an app of a platform the kind does not sign 422 `invalid_request` (`field` `app`). Replacing a generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). A file that takes more than a few seconds to open (its key derivation is too costly) is 422 `signing_credential_invalid` (`field` `file`); while VibeView is opening other signing files, 503 `busy` (retry after `Retry-After`; nothing is stored). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same files) replays the first answer; anything else with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_signing_credential'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/signing-credentials/asc-keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the account's App Store Connect keys
+     * @description The account's App Store Connect API keys, newest first: never the key file. `limit` 1 to 100 (default 10); `starting_after` a store key id from the previous page (another id is 404 `store_key_not_found`).
+     */
+    get: operations['list_asc_keys'];
+    put?: never;
+    /**
+     * Upload an App Store Connect key
+     * @description Stores a team's App Store Connect API key in the account, under `name` (default `team`), after checking it with Apple: nothing is saved unless Apple accepts the key. A team key only (an individual key has no issuer id). An upsert by name: uploading under a name the account already has replaces that key and answers 200 with the same id (a key rotation); a new name answers 201. An `issuer_id` that is not a UUID or a `key_id` that is not 1 to 20 letters and digits is 422 `invalid_request` naming it. A file that is not a .p8 key, or is over 256 KB, is 422 `store_key_invalid` (`field` `file`); a key Apple refuses (revoked, a wrong issuer or key id, an individual key) is 422 `store_key_invalid` without a `field`, since Apple does not say which part it refused. When Apple gives no usable answer the key is not saved: 503 `store_unavailable`, try again. A key whose team has not accepted Apple's updated agreements is saved (Apple accepted the key: its check reports `agreements` `refused`). The file is never returned and never repeated in an error. With an `Idempotency-Key`, a repeat of the same upload (the same name, ids and file) replays the first answer without asking Apple again; another name, id or file with the same key is 422 `idempotency_key_reused`; a 503 frees the key, so the retry runs. Each upload that reaches Apple counts with the key checks: an account may make at most 10 such store calls a minute, the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`); a replay and an upload refused before Apple is asked do not count.
+     */
+    post: operations['add_asc_key'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/signing-credentials/asc-keys/{public_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete an App Store Connect key
+     * @description Deletes one of the account's App Store Connect keys. Any other id, or a key already deleted, is 404 `store_key_not_found`.
+     */
+    delete: operations['delete_asc_key'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/signing-credentials/asc-keys/{public_id}/test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check an App Store Connect key
+     * @description Uses the key with Apple, now, and says what Apple answered (`status`) and, for an accepted key, what Apple let it read in its team (`capabilities`: `upload` (the team's apps), `testflight` (its TestFlight groups), `signing` (its certificates), `agreements`, each `ok`, `refused` or `unknown`). A read is not a write: creating groups, Beta App Review and creating certificates need an App Manager or Admin key. Changes nothing but the key's `last_used_at` when Apple accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
+     */
+    post: operations['test_asc_key'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1173,8 +1338,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Generate an Android keystore
-     * @description VibeView makes a new Android upload keystore (a 2048-bit RSA key, valid for 25 years) and stores it in the account under `name`, for one of the account's own Android or Android TV apps (`app`) or for every app of the account (no `app`). The answer is the credential's metadata only: the keystore file and its passwords are never returned to your server: only a person with the partner admin permission can export them, on the dashboard's Partner page. Generating never replaces a credential: a name the scope already has is 409 `signing_credential_exists`; while another request is creating a credential of that name, 409 `signing_credential_busy` (retry after `Retry-After`). A scope that already holds 50 credentials is 422 `signing_credential_invalid`. An `app` the account does not own is 404 `app_not_found`; an app that is not Android or Android TV 422 `invalid_request` (`field` `app`). Send an `Idempotency-Key`: a retry with it replays the first answer and never makes a second keystore; anything else with the same key is 422 `idempotency_key_reused`.
+     * Generate a signing credential
+     * @description VibeView makes a new signing credential and stores it in the account under `name`. For an Android or Android TV app (`app`), or for every app of the account (no `app`): an Android upload keystore (a 2048-bit RSA key, valid for 25 years). For an iOS or tvOS app (`app`, required): an Apple distribution certificate and an App Store profile for the app's bundle id, made in the customer's Apple team with the account's App Store Connect key (`asc_key`, its name; omitted, the account's only key): this needs `store_keys:write` as well as `signing:write` (403 `insufficient_scope` naming it). In that team VibeView registers the bundle id if Apple does not know it, makes one distribution certificate and reuses it for the account's other apps of the team (only while it ends more than 30 days from now and Apple still holds it; otherwise it makes a new one), and makes a profile per credential. It registers the bundle id with no capabilities. VibeView revokes a certificate only when it made it in a generate that did not finish, or when you delete a credential with `revoke_certificate=true`. This reaches Apple, so it takes one of the account's store calls (10 a minute, shared with the store key uploads and checks; over it 429 `rate_limited`, `limit` `store_key_checks`). The answer is the credential's metadata only: the files and passwords are never returned to your server: only a person with the partner admin permission can export them, on the dashboard's Partner page. Generating never replaces a credential: a name the scope already has is 409 `signing_credential_exists`; while another request is creating a credential of that name, 409 `signing_credential_busy` (retry after `Retry-After`). A scope that already holds 50 credentials is 422 `signing_credential_invalid`. An `app` the account does not own is 404 `app_not_found`; an app of a platform the kind does not sign 422 `invalid_request` (`field` `app`). Apple: an `asc_key` the account has no key of is 404 `store_key_not_found` (`field` `asc_key`); no key, or several and none named, 409 `store_key_required`; a key Apple refuses, or whose access does not reach certificates, bundle ids and profiles, 422 `store_key_invalid`; a team that already holds the most distribution certificates Apple allows, 409 `apple_certificate_limit`; a bundle id or profile Apple refuses, 422 `signing_credential_invalid`; no usable answer from Apple, 503 `store_unavailable` (nothing was stored; retry). While another generate of the account is making a certificate in the same Apple team, or a certificate an earlier generate asked for may still appear at Apple, 409 `signing_credential_busy` (retry after `Retry-After`). A certificate a failed generate made is revoked again, by that generate or by the team's next generate, so a retry is always safe. While VibeView is opening other signing files, 503 `busy` (retry after `Retry-After`; nothing is stored). Send an `Idempotency-Key`: a retry with it replays the first answer and never makes a second credential; anything else with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['generate_signing_credential'];
     delete?: never;
@@ -1238,7 +1403,7 @@ export interface paths {
     put?: never;
     /**
      * Check a Google Play key
-     * @description Signs in to Google Play with the key, now, and says what Google answered (`status`). Changes nothing but the key's `last_used_at` when Google accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may check at most 10 keys a minute: the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
+     * @description Signs in to Google Play with the key, now, and says what Google answered (`status`). Changes nothing but the key's `last_used_at` when Google accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
      */
     post: operations['test_play_key'];
     delete?: never;
@@ -1259,7 +1424,7 @@ export interface paths {
     post?: never;
     /**
      * Delete a signing credential
-     * @description Deletes one of the account's signing credentials; a build that would use it signs with the account's other credential for the app, or none. A generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`: then it is lost for good. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). Any other id, or a credential already deleted, is 404 `signing_credential_not_found`.
+     * @description Deletes one of the account's signing credentials; a build that would use it signs with the account's other credential for the app, or none. Deleting an Apple certificate revokes nothing at Apple, unless `revoke_certificate=true`: then VibeView first revokes the certificate it generated in the customer's Apple team (one of the account's store calls; a certificate Apple no longer holds is fine), and Apple's team keeps room for a new one. It needs `store_keys:write` as well (403 `insufficient_scope` naming it). With it, before Apple is asked: a queued or running build that may sign with it, 503 `busy`; a credential that is not a certificate VibeView generated, one that was exported (a copy exists outside VibeView: revoke it in the Apple Developer account), or one whose certificate another credential holds, 422 `invalid_request` (`field` `revoke_certificate`); the account's App Store Connect key of that team missing is 409 `store_key_required`, refused 422 `store_key_invalid`; no usable answer from Apple, 503 `store_unavailable` and nothing is deleted. A retried delete that already succeeded answers 404 `signing_credential_not_found`. A generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`: then it is lost for good. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). Any other id, or a credential already deleted, is 404 `signing_credential_not_found`.
      */
     delete: operations['delete_signing_credential'];
     options?: never;
@@ -1281,8 +1446,8 @@ export interface paths {
     get: operations['list_submissions'];
     put?: never;
     /**
-     * Submit a build to Google Play
-     * @description Sends one of the account's builds (`build`: a production build of an Android or Android TV app that succeeded) to a Google Play track (`track`), uploaded with the account's own Google Play key: the one named `play_key`, else the account's only key, or the one named `play`. Answers the submission, `queued`, 201; the upload starts at once (follow it with the submission's log, its `status` and the `submission.*` events). Any other build id is 404 `build_not_found`; a build still queued or running is 409 `build_not_finished` (retry with the same key once it has succeeded); a build that can never be submitted (it did not succeed, or it is not a production Android or Android TV build) is 409 `build_not_submittable`; a build with a submission still queued or running is 409 `submission_in_progress`, whose `submission` and `status` name that submission (follow it; do not send a new request); a build whose file expired or was deleted is 410 `artifact_unavailable`. An account with no key to use is 409 `store_key_required`, a `play_key` it has no key of 404 `store_key_not_found`. An account of a test partner submits to the `internal` track only (else 403 `submission_not_allowed_on_test`). Allowed by a contract with the `submissions` capability. Send an `Idempotency-Key`: a retry with it replays the first answer and never uploads twice; another body with the same key is 422 `idempotency_key_reused`.
+     * Submit a build to Google Play or TestFlight
+     * @description Sends one of the account's builds (`build`: a production build of an Android or Android TV app that succeeded) to a Google Play track (`track`), uploaded with the account's own Google Play key: the one named `play_key`, else the account's only key, or the one named `play`. Answers the submission, `queued`, 201; the upload starts at once (follow it with the submission's log, its `status` and the `submission.*` events). Any other build id is 404 `build_not_found`; a build still queued or running is 409 `build_not_finished` (retry with the same key once it has succeeded); a build that can never be submitted (it did not succeed, or it is not a production build of an Android, Android TV, iOS or Apple TV app) is 409 `build_not_submittable`; a build with a submission still queued or running is 409 `submission_in_progress`, whose `submission` and `status` name that submission (follow it; do not send a new request); a build whose file expired or was deleted is 410 `artifact_unavailable`. An account with no key to use is 409 `store_key_required`, a `play_key` it has no key of 404 `store_key_not_found`. An account of a test partner submits to the `internal` track only (else 403 `submission_not_allowed_on_test`). With `store` `app_store`, sends a production iOS or Apple TV build to App Store Connect and TestFlight instead, uploaded with the account's App Store Connect key (the one named `asc_key`, else its only key), to the TestFlight groups named in `beta_groups` (looked up in App Store Connect now: an unknown one is 422 `beta_group_not_found`; an account of a test partner sends to internal groups only, else 403 `submission_not_allowed_on_test`). App Store Connect refusing the key is 422 `store_key_invalid`, the team's agreements missing 409 `apple_agreement_required`, no app record for the build's bundle id 409 `apple_app_not_found`, and no answer from it 503 `store_unavailable`; the store that is not the build's is 422 `invalid_request` (`field` `store`). Allowed by a contract with the `submissions` capability. Send an `Idempotency-Key`: a retry with it replays the first answer and never uploads twice; another body with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_submission'];
     delete?: never;
@@ -1311,6 +1476,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/submissions/{public_id}/check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check a TestFlight submission again
+     * @description Asks VibeView to look at a TestFlight submission again now, after the developer account fixed what it waits for. A distribution in TestFlight (processing, sending to testers, in Beta App Review, waiting on Apple or `needs_action`) goes on from where it stopped; a submission whose upload waits (`needs_action` before its upload, or `queued` after App Store Connect did not answer) is tried again at VibeView's next pass, including a key App Store Connect refused that was fixed without being replaced, and still fails 7 days after it first waited. App Store Connect is asked by that pass, not by this request; follow the submission's `status`. `uses_non_exempt_encryption` answers the export-compliance question for the app at the same time. At most once every 30 seconds per submission (else 429 `rate_limited`, `limit` `submission_checks`, with `Retry-After`); a repeat inside that time is that 429, so it takes no `Idempotency-Key`. This request takes none of the account's store calls; a retry of a key App Store Connect refused takes one of the account's store calls when it runs (10 a minute, shared with the store key uploads and checks; spent, it runs once one is free). A submission not in a state for it (uploading, failed, cancelled, a finished or stopped distribution, Beta App Review rejected, or a Google Play submission) is 409 `submission_state_conflict` with its `status`. Any other id is 404 `submission_not_found`.
+     */
+    post: operations['check_submission'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/submissions/{public_id}/log': {
     parameters: {
       query?: never;
@@ -1325,6 +1510,50 @@ export interface paths {
     get: operations['get_submission_log'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/submissions/{public_id}/stop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Stop a TestFlight submission
+     * @description On a submission whose upload waits for the developer account (`status` `needs_action` before the upload, or `queued` after App Store Connect did not answer), cancels it: `status` `cancelled`, VibeView's work on it stops, `submission.cancelled` is sent once, and the build can be submitted again at once. If the file had already been sent to App Store Connect, the build can still appear in TestFlight (Apple gives it to groups that get every build); VibeView adds it to no group and starts no review, its log says so, and a new submission of the same build carries on with that file. Past the upload, VibeView stops following the TestFlight distribution (`state` `stopped`, `status` `succeeded`: the upload is in TestFlight); Apple is told nothing, the build stays where it is in TestFlight. While VibeView is writing to Apple for it, 503 `busy` (retry after `Retry-After`). A submission in neither case (uploading now, failed, finished, cancelled, already stopped, or a Google Play submission) is 409 `submission_state_conflict` with its `status`, which is also what a repeat answers, so it takes no `Idempotency-Key`. Stop following sends no event; its answer is the submission (a cancel sends `submission.cancelled`). Any other id is 404 `submission_not_found`.
+     */
+    post: operations['stop_submission'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/submissions/{public_id}/testflight/groups': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a TestFlight submission's groups
+     * @description The TestFlight groups of the submission's app in App Store Connect, by name (the same `testflight_group` object as the app's details), each `added` when the build already goes to it. Only for a submission whose distribution finished (`state` `available`), else 409 `submission_state_conflict`. Asks App Store Connect with the submission's key: one of the account's store calls (10 a minute; `limit` `store_key_checks`); App Store Connect refusing the key is 422 `store_key_invalid`, the team's agreements missing 409 `apple_agreement_required`, no answer 503 `store_unavailable`; a build Apple expired is 409 `submission_state_conflict`. Any other id is 404 `submission_not_found`.
+     */
+    get: operations['list_submission_beta_groups'];
+    put?: never;
+    /**
+     * Send a TestFlight build to more groups
+     * @description Sends a build whose TestFlight distribution finished to more of the app's groups (`beta_groups`, by name), or sets new What to Test notes (`release_notes`), without uploading it again; the submission goes back to `running` until its new groups have it. An account of a test partner sends to internal groups only (else 403 `submission_not_allowed_on_test`, `field` `beta_groups`); external groups need notes when the build has none (422 `invalid_request`, `field` `release_notes`). A group the app does not have is 422 `beta_group_not_found`; nothing new to do (the build already goes to every group named, the same notes) 409 `submission_state_conflict`. Asks App Store Connect with the submission's key: one of the account's store calls (10 a minute; `limit` `store_key_checks`), with the same Apple answers as the groups' list. Only for a submission whose distribution finished, else 409 `submission_state_conflict`. Send an `Idempotency-Key`: a retry with it replays the first answer without asking Apple again; another body with the same key is 422 `idempotency_key_reused`. Any other id is 404 `submission_not_found`.
+     */
+    post: operations['add_submission_beta_groups'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1428,7 +1657,7 @@ export interface components {
       display_name: string;
       /** External Ref */
       external_ref: string;
-      /** @description Extra streaming and build minutes left in the current period (on an add that named the previous period: in that period). */
+      /** @description Extra streaming, build and Mac build minutes left in the current period (on an add that named the previous period: in that period). */
       extra: components['schemas']['Extra'];
       /** Id */
       id: string;
@@ -1462,8 +1691,13 @@ export interface components {
      */
     AccountLimits: {
       /**
+       * Build Minutes Mac Per Month
+       * @description Cloud build minutes per period of the account on the Mac builders (iOS and Apple TV builds).
+       */
+      build_minutes_mac_per_month: number;
+      /**
        * Build Minutes Per Month
-       * @description Cloud build minutes per period of the account.
+       * @description Cloud build minutes per period of the account, on the Linux builders (every build that does not count in `build_minutes_mac_per_month`).
        */
       build_minutes_per_month: number;
       /**
@@ -1509,7 +1743,7 @@ export interface components {
       display_name: string;
       /** External Ref */
       external_ref: string;
-      /** @description Extra streaming and build minutes left in the current period (on an add that named the previous period: in that period). */
+      /** @description Extra streaming, build and Mac build minutes left in the current period (on an add that named the previous period: in that period). */
       extra: components['schemas']['Extra'];
       /** Id */
       id: string;
@@ -1553,7 +1787,7 @@ export interface components {
     AccountUpdate: {
       /** Display Name */
       display_name?: string | null;
-      /** @description Set what is left of the extra streaming minutes, extra build minutes or both in the current period. 409 `extra_not_applicable` for `streaming_minutes` while `streaming_minutes_per_month` is `"unlimited"`. */
+      /** @description Set what is left of the extra streaming minutes, extra build minutes and extra Mac build minutes in the current period (at least one). 409 `extra_not_applicable` for `streaming_minutes` while `streaming_minutes_per_month` is `"unlimited"`. */
       extra?: components['schemas']['ExtraUpdate'];
       /** Limits */
       limits?: Record<string, unknown> | null;
@@ -1571,7 +1805,7 @@ export interface components {
       display_name: string;
       /** External Ref */
       external_ref: string;
-      /** @description Extra streaming and build minutes left in the current period (on an add that named the previous period: in that period). */
+      /** @description Extra streaming, build and Mac build minutes left in the current period (on an add that named the previous period: in that period). */
       extra: components['schemas']['Extra'];
       /** Id */
       id: string;
@@ -1792,6 +2026,28 @@ export interface components {
       name: string;
     };
     /**
+     * AppExportCompliance
+     * @description The app's export-compliance answer, saved. ``resumed_submissions``: how many of its
+     *     submissions waiting on it went on.
+     */
+    AppExportCompliance: {
+      /** App */
+      app: string;
+      /** Livemode */
+      livemode: boolean;
+      /**
+       * Object
+       * @default app_export_compliance
+       * @constant
+       * @enum {string}
+       */
+      object: 'app_export_compliance';
+      /** Resumed Submissions */
+      resumed_submissions: number;
+      /** Uses Non Exempt Encryption */
+      uses_non_exempt_encryption: boolean;
+    };
+    /**
      * AppLaunch
      * @description Open the session's app again (with new launch parameters, for example). A session
      *     that stays in its app (`confined` true) refuses any other app (409
@@ -1852,7 +2108,7 @@ export interface components {
     AppRegister: {
       /**
        * Initial Build Number
-       * @description The build number the app's next automatically numbered build gets at least: set it above the store's current version code for an app already in the store. Never lowers the counter.
+       * @description The build number the app's next automatically numbered build gets at least. Without it, an app's automatically numbered builds start at 1: VibeView does not read the store's build numbers (App Store Connect or Google Play), so for an app already in the store set it above the store's highest build number (version code). Never lowers the counter.
        */
       initial_build_number?: number | null;
       /**
@@ -1862,9 +2118,243 @@ export interface components {
       name: string;
       /**
        * Package Name
-       * @description The app's package name (Android application id), as its store listing has it.
+       * @description The app's package name (Android application id) or bundle id (iOS and tvOS), as its store listing has it. On `android` and `androidtv`: two or more parts separated by `.`, each starting with a letter, of letters, digits and `_`. On `ios` and `tvos`: two or more parts separated by `.`, of letters, digits and `-`, at most 155 characters. Anything else is 422 `invalid_request` naming `package_name`.
        */
       package_name: string;
+    };
+    /**
+     * AppStoreKey
+     * @description An App Store Connect API key of the account: the credential VibeView uses with Apple
+     *     for the account's apps. ``store``: `app_store`. ``kind``: `api_key` (a team API key: a
+     *     .p8 file with its issuer and key ids); an open set. ``issuer_id`` and ``key_id`` are as
+     *     uploaded. The key file itself is never returned. ``last_used_at`` (unix seconds) is the
+     *     last time Apple accepted the key (its upload or a check); ``created`` is unix seconds.
+     */
+    AppStoreKey: {
+      /** Created */
+      created: number;
+      /** Id */
+      id: string;
+      /** Issuer Id */
+      issuer_id: string;
+      /** Key Id */
+      key_id: string;
+      /** Kind */
+      kind: string;
+      /** Last Used At */
+      last_used_at: number | null;
+      /** Livemode */
+      livemode: boolean;
+      /** Name */
+      name: string;
+      /**
+       * Object
+       * @default store_key
+       * @constant
+       * @enum {string}
+       */
+      object: 'store_key';
+      /** Store */
+      store: string;
+    };
+    /**
+     * AppStoreKeyCapabilities
+     * @description What Apple let an accepted key READ in its team, each `ok` (Apple let it read),
+     *     `refused` (Apple refused the read) or `unknown` (Apple did not answer for it, or the key
+     *     was not accepted); an open set. ``upload``: the key is accepted and can read the team's
+     *     apps. ``testflight``: it can read the team's TestFlight groups. ``signing``: it can read
+     *     the team's certificates. A read is not a write: creating TestFlight groups, sending
+     *     builds to Beta App Review and creating certificates need an App Manager or Admin key, and
+     *     a key with less access is refused when that action is tried. ``agreements``: `refused`
+     *     when Apple refused the team until its Account Holder accepts Apple's updated agreements
+     *     in App Store Connect, `ok` when Apple did not refuse the team for its agreements.
+     */
+    AppStoreKeyCapabilities: {
+      /** Agreements */
+      agreements: string;
+      /** Signing */
+      signing: string;
+      /** Testflight */
+      testflight: string;
+      /** Upload */
+      upload: string;
+    };
+    /**
+     * AppStoreKeyCheck
+     * @description What Apple said when VibeView used the key, now. ``status``: `accepted` (Apple took
+     *     the key), `refused` (Apple refused it: revoked, a wrong issuer or key id, or an
+     *     individual key; upload a new one), `unreadable` (the stored key file cannot be used:
+     *     upload it again under the same name) or `unavailable` (Apple gave no usable answer: try
+     *     again later); an open set. ``capabilities``: what Apple let an accepted key read; every
+     *     one is `unknown` when ``status`` is not `accepted`. ``message`` says the same in a
+     *     sentence you may pass on.
+     */
+    AppStoreKeyCheck: {
+      capabilities: components['schemas']['AppStoreKeyCapabilities'];
+      /** Livemode */
+      livemode: boolean;
+      /** Message */
+      message: string;
+      /**
+       * Object
+       * @default store_key_check
+       * @constant
+       * @enum {string}
+       */
+      object: 'store_key_check';
+      /** Status */
+      status: string;
+      /** Store Key */
+      store_key: string;
+    };
+    /** AppStoreKeyList */
+    AppStoreKeyList: {
+      /** Data */
+      data: components['schemas']['AppStoreKey'][];
+      /** Has More */
+      has_more: boolean;
+      /**
+       * Object
+       * @default list
+       * @constant
+       * @enum {string}
+       */
+      object: 'list';
+    };
+    /**
+     * AppStoreKeyUpload
+     * @description An App Store Connect API key, sent as `multipart/form-data`: the key file (`.p8`) Apple
+     *     let you download once, the team's issuer id and the key's id, as App Store Connect shows
+     *     them (Users and Access, Integrations). A team key only: an individual key has no issuer
+     *     id. ``name`` (default `team`) names the key in the account: uploading under a name the
+     *     account already has replaces that key (the same id).
+     */
+    AppStoreKeyUpload: {
+      /**
+       * File
+       * @description The key file (`AuthKey_<key id>.p8`), at most 256 KB.
+       */
+      file: string;
+      /**
+       * Issuer Id
+       * @description The team's issuer id, a UUID, as App Store Connect shows it above the keys.
+       */
+      issuer_id: string;
+      /**
+       * Key Id
+       * @description The key's id, 1 to 20 letters and digits (Apple's are 10).
+       */
+      key_id: string;
+      /**
+       * Name
+       * @description 1 to 256 characters; default `team`.
+       */
+      name?: string | null;
+    };
+    /**
+     * AppStoreSubmissionCreate
+     * @description A submission of one of the account's builds to TestFlight.
+     */
+    AppStoreSubmissionCreate: {
+      /**
+       * Asc Key
+       * @description The name of the account's App Store Connect key to upload with (its name, never its file), read again when the upload starts and at each later step. Without it: the account's only key.
+       */
+      asc_key?: string | null;
+      /**
+       * Beta Groups
+       * @description The TestFlight groups of the app to send the build to, by name (at most 50, each named once). Each must exist in App Store Connect; an account of a test partner sends to internal groups only. `POST /submissions` looks them up at once (an unknown one is 422 `beta_group_not_found`); a build's `submit` never asks App Store Connect at the build's create: its groups are looked up when the upload starts, and a group problem ends that submission `failed`. Empty or left out: the build is uploaded to TestFlight and sent to no group.
+       */
+      beta_groups?: string[] | null;
+      /**
+       * Build
+       * @description One of the account's builds (its id): a production build of an iOS or Apple TV app that succeeded.
+       */
+      build: string;
+      /**
+       * Release Notes
+       * @description What to Test: what testers should try in this build, in the app's primary language; at most 4,000 characters. External groups need it.
+       */
+      release_notes?: string | null;
+      /**
+       * Store
+       * @description `app_store`: the build goes to App Store Connect and TestFlight. Only for an iOS or Apple TV build; an Android build is sent without `store`, to Google Play.
+       * @constant
+       * @enum {string}
+       */
+      store: 'app_store';
+      /**
+       * Uses Non Exempt Encryption
+       * @description The app's export-compliance answer: whether it uses encryption that is not exempt. Used when the build's own `ITSAppUsesNonExemptEncryption` does not answer it, and saved for the app (its later builds use it too). Without either, and with no answer saved for the app, the submission waits `needs_action` with `needs_action_reason` `export_compliance_required`.
+       */
+      uses_non_exempt_encryption?: boolean | null;
+    };
+    /**
+     * AppStoreSubmitRequest
+     * @description Send an iOS or Apple TV build to TestFlight: a submission's settings, as
+     *     `POST /submissions` takes them with `store` `app_store`.
+     */
+    AppStoreSubmitRequest: {
+      /**
+       * Asc Key
+       * @description The name of the account's App Store Connect key to upload with (its name, never its file), read again when the upload starts and at each later step. Without it: the account's only key.
+       */
+      asc_key?: string | null;
+      /**
+       * Beta Groups
+       * @description The TestFlight groups of the app to send the build to, by name (at most 50, each named once). Each must exist in App Store Connect; an account of a test partner sends to internal groups only. `POST /submissions` looks them up at once (an unknown one is 422 `beta_group_not_found`); a build's `submit` never asks App Store Connect at the build's create: its groups are looked up when the upload starts, and a group problem ends that submission `failed`. Empty or left out: the build is uploaded to TestFlight and sent to no group.
+       */
+      beta_groups?: string[] | null;
+      /**
+       * Release Notes
+       * @description What to Test: what testers should try in this build, in the app's primary language; at most 4,000 characters. External groups need it.
+       */
+      release_notes?: string | null;
+      /**
+       * Store
+       * @description `app_store`: the build goes to App Store Connect and TestFlight. Only for an iOS or Apple TV build; an Android build is sent without `store`, to Google Play.
+       * @constant
+       * @enum {string}
+       */
+      store: 'app_store';
+      /**
+       * Uses Non Exempt Encryption
+       * @description The app's export-compliance answer: whether it uses encryption that is not exempt. Used when the build's own `ITSAppUsesNonExemptEncryption` does not answer it, and saved for the app (its later builds use it too). Without either, and with no answer saved for the app, the submission waits `needs_action` with `needs_action_reason` `export_compliance_required`.
+       */
+      uses_non_exempt_encryption?: boolean | null;
+    };
+    /**
+     * AppTestflight
+     * @description An account's app's TestFlight details in App Store Connect: its test information per
+     *     language (``test_information_complete``: every language complete; ``incomplete_locales``),
+     *     the Beta App Review contact (``review_contact_complete``) and its groups. External groups
+     *     need both complete before Beta App Review.
+     */
+    AppTestflight: {
+      /** App */
+      app: string;
+      /** Groups */
+      groups: components['schemas']['TestflightGroup'][];
+      /** Incomplete Locales */
+      incomplete_locales: string[];
+      /** Livemode */
+      livemode: boolean;
+      /**
+       * Object
+       * @default app_testflight
+       * @constant
+       * @enum {string}
+       */
+      object: 'app_testflight';
+      /** Primary Locale */
+      primary_locale: string | null;
+      review_contact: components['schemas']['BetaReviewContact'];
+      /** Review Contact Complete */
+      review_contact_complete: boolean;
+      /** Test Information */
+      test_information: components['schemas']['TestflightTestInformation'][];
+      /** Test Information Complete */
+      test_information_complete: boolean | null;
     };
     /**
      * AppUpload
@@ -1946,6 +2436,75 @@ export interface components {
       build_number: number;
     };
     /**
+     * BetaReviewContact
+     * @description Who Apple's Beta App Review contacts, and the sign-in account its reviewers use. The
+     *     password is never returned: ``demo_account_password_set`` says whether Apple has one.
+     */
+    BetaReviewContact: {
+      /** App */
+      app: string;
+      /** Demo Account Name */
+      demo_account_name: string | null;
+      /** Demo Account Password Set */
+      demo_account_password_set: boolean;
+      /** Demo Account Required */
+      demo_account_required: boolean;
+      /** Email */
+      email: string | null;
+      /** First Name */
+      first_name: string | null;
+      /** Last Name */
+      last_name: string | null;
+      /** Livemode */
+      livemode: boolean;
+      /** Notes */
+      notes: string | null;
+      /**
+       * Object
+       * @default beta_review_contact
+       * @constant
+       * @enum {string}
+       */
+      object: 'beta_review_contact';
+      /** Phone */
+      phone: string | null;
+    };
+    /**
+     * BetaReviewContactUpdate
+     * @description The Beta App Review contact and sign-in account. Only the members sent change. The
+     *     sign-in password is write-only: sent to Apple, never stored, returned or repeated in an
+     *     error.
+     */
+    BetaReviewContactUpdate: {
+      /**
+       * Asc Key
+       * @description The name of the account's App Store Connect key to use (its name, never its file). Without it: the account's only key.
+       */
+      asc_key?: string | null;
+      /** Demo Account Name */
+      demo_account_name?: string | null;
+      /**
+       * Demo Account Password
+       * @description The sign-in account's password: write-only, never returned (`demo_account_password_set` says whether Apple has one).
+       */
+      demo_account_password?: string | null;
+      /**
+       * Demo Account Required
+       * @description Whether Apple's reviewers need a sign-in account. `false` clears it at Apple.
+       */
+      demo_account_required?: boolean | null;
+      /** Email */
+      email?: string | null;
+      /** First Name */
+      first_name?: string | null;
+      /** Last Name */
+      last_name?: string | null;
+      /** Notes */
+      notes?: string | null;
+      /** Phone */
+      phone?: string | null;
+    };
+    /**
      * Build
      * @description A build of the account. ``status`` (an open set): `queued`, `running`, `succeeded`,
      *     `failed`, `cancelled`. ``failure_reason`` (an open set; null while the build is in
@@ -1955,7 +2514,9 @@ export interface components {
      *     `template_unavailable`, `signing_not_ready`, `storage_limit`, `files_too_large`,
      *     `build_minutes_exhausted`, `account_unavailable`, `app_blocked` (the app the build made
      *     is one VibeView does not allow; nothing was stored, its minutes count),
-     *     `capacity_unavailable`, `internal` (VibeView's side); treat an unknown one like
+     *     `capability_disabled` (an iOS or Apple TV build cancelled before it started because your
+     *     partner's contract no longer includes Mac builds), `capacity_unavailable`, `internal`
+     *     (VibeView's side); treat an unknown one like
      *     `build_error`. ``error_summary``: for a build VibeView stopped for one of those reasons,
      *     one sentence saying why; otherwise the end of the build's output when it failed,
      *     secrets masked. ``app`` is the account's app it built
@@ -1966,7 +2527,9 @@ export interface components {
      *     archive sent with the create); null for a build made otherwise.
      *     ``build_number``: the number it was given, null when it asked for none. ``minutes`` and
      *     ``minutes_over_limit``: the build minutes it used and how many of them were past the
-     *     account's limit (its monthly build minutes plus the period's extra build minutes), null
+     *     account's limit (its monthly build minutes of the build's kind, ``build_minutes_per_month``
+     *     or, for an iOS or Apple TV build, ``build_minutes_mac_per_month``, plus that kind's extra
+     *     minutes of the period), null
      *     while it runs (0 for a build that never ran). ``period``: the account period they count
      *     in, null until they are counted and for a build that never ran. ``time_limit_s``: the
      *     longest the build may run, in seconds (the build's own ``time_limit_s`` when it was
@@ -2048,12 +2611,12 @@ export interface components {
     BuildFromSource: {
       /**
        * App
-       * @description One of the account's own apps (its id). The build's platform is the app's: Android or Android TV.
+       * @description One of the account's own apps (its id). The build's platform is the app's: Android, Android TV, iOS or Apple TV.
        */
       app: string;
       /**
        * Artifact Path
-       * @description Where the command leaves the file, relative to the archive's top level: an `.aab` or `.apk` for `production`, an `.apk` for `simulator`.
+       * @description Where the command leaves the file, relative to the archive's top level: an `.aab` or `.apk` for `production`, an `.apk` for `simulator`; for an iOS or Apple TV app an `.ipa` for `production`, the simulator `.app` (VibeView zips it) or a zip of it for `simulator`.
        */
       artifact_path: string;
       /**
@@ -2068,7 +2631,7 @@ export interface components {
       command: string;
       /**
        * Distribution
-       * @description `production`: a signed file for a store, the build's `artifact` (signed with the account's keystore). `simulator`: an `.apk` that becomes a new build of the app, for sessions; never signed.
+       * @description `production`: a signed file for a store, the build's `artifact` (signed with the account's keystore, or for an iOS or Apple TV app with the app's Apple distribution certificate). `simulator`: an `.apk` (or a simulator `.app`) that becomes a new build of the app, for sessions; never signed.
        * @enum {string}
        */
       distribution: 'production' | 'simulator';
@@ -2094,7 +2657,7 @@ export interface components {
       source: string;
       /**
        * Submit
-       * @description Send the build to Google Play once it succeeds, as a JSON object with the members of `POST /submissions` but `build`. Only for `production` (with `simulator` it is 422 `invalid_request`, `field` `submit`). Needs the scope `submissions:write` and a contract with submissions; the Google Play key is checked now.
+       * @description Send the build to a store once it succeeds, as a JSON object with the members of `POST /submissions` but `build`: to Google Play for an Android or Android TV app, or with `store` `app_store` to TestFlight for an iOS or Apple TV app. Only for `production` (otherwise 422 `invalid_request`, `field` `submit`). Needs the scope `submissions:write` and a contract with submissions; the store key is checked now.
        */
       submit?: string | null;
       /**
@@ -2102,6 +2665,11 @@ export interface components {
        * @description This build's time limit in seconds, the whole build included: at least 60 and at most what the build gets without it. Out of range: 422 `invalid_request` naming the maximum.
        */
       time_limit_s?: number | null;
+      /**
+       * Xcode
+       * @description iOS and Apple TV apps only: the Xcode version to build with, one cloud builds offer (for example "26.5"); default the builders' own. Another version, or `xcode` for an Android app, is 422 `invalid_request` (`field` `xcode`).
+       */
+      xcode?: string | null;
     };
     /**
      * BuildFromTemplate
@@ -2122,8 +2690,11 @@ export interface components {
         [key: string]: string;
       } | null;
       source: components['schemas']['BuildTemplateSourceRequest'];
-      /** @description Send the build to Google Play once it succeeds, with these settings (the members of `POST /submissions` but `build`). Only for a production entry: with a simulator entry it is 422 `invalid_request` (`field` `submit`). Needs the scope `submissions:write` and a contract with submissions; the Google Play key is checked now, and looked up by its name again when the upload starts. The submission is made by VibeView on your partner's authority, whichever key asked for the build. */
-      submit?: components['schemas']['BuildSubmitRequest'] | null;
+      /** @description Send the build to a store once it succeeds, with these settings (the members of `POST /submissions` but `build`): to Google Play for an Android or Android TV app, or with `store` `app_store` to TestFlight for an iOS or Apple TV app. Only for a production entry: with a simulator entry, or a shape that is not the app's store, it is 422 `invalid_request` (`field` `submit` or the member). Needs the scope `submissions:write` and a contract with submissions; the store key is checked now, and looked up by its name again when the upload starts. The submission is made by VibeView on your partner's authority, whichever key asked for the build. */
+      submit?:
+        | components['schemas']['BuildSubmitRequest']
+        | components['schemas']['AppStoreSubmitRequest']
+        | null;
       /**
        * Time Limit S
        * @description This build's time limit in seconds, the whole build included: at least 60 and at most what the build gets without it (the account's build time limit, plus the fixed extra a production build gets). Out of range: 422 `invalid_request` naming the maximum. Default: that maximum.
@@ -2146,9 +2717,10 @@ export interface components {
     };
     /**
      * BuildLog
-     * @description A build's log from ``offset`` on, secrets masked. ``offset``: the log's length so
-     *     far, in characters; send it as `offset` to read only what was added since. ``status``:
-     *     the build's status now (keep reading while it is `queued` or `running`).
+     * @description A build's log from ``offset`` on, secrets masked. ``offset``: the position to send back
+     *     as `offset` to read only what was added since (in characters of everything the build
+     *     logged; send it unchanged). ``status``: the build's status now (keep reading while it is
+     *     `queued` or `running`).
      */
     BuildLog: {
       /** Build */
@@ -2200,8 +2772,11 @@ export interface components {
     };
     /**
      * BuildSubmit
-     * @description The submission the build asked for when it was created (its `submit`): ``track`` and
-     *     ``play_key`` as asked (``play_key`` null when none was named). ``status`` (an open set):
+     * @description The submission the build asked for when it was created (its `submit`): ``store``
+     *     (`play` or `app_store`; an open set), ``track`` and ``play_key`` as asked for Google Play
+     *     (``play_key`` null when none was named), ``track`` `testflight` for the App Store,
+     *     ``asc_key`` as asked
+     *     for the App Store (null when none was named, and for Google Play). ``status`` (an open set):
      *     `pending` (the build has not finished, or it succeeded and is about to be sent), `sent`
      *     (``submission`` is the submission sent for it), `refused` (it could not be sent:
      *     ``submission`` is the failed submission saying why), `skipped` (nothing was sent: the
@@ -2209,10 +2784,14 @@ export interface components {
      *     ``submission`` is null while `pending` and when `skipped`.
      */
     BuildSubmit: {
+      /** Asc Key */
+      asc_key: string | null;
       /** Play Key */
       play_key: string | null;
       /** Status */
       status: string;
+      /** Store */
+      store: string;
       /** Submission */
       submission: string | null;
       /** Track */
@@ -2443,6 +3022,11 @@ export interface components {
     Caps: {
       /** Concurrent Builds */
       concurrent_builds: number;
+      /**
+       * Concurrent Builds Mac
+       * @description How many of `concurrent_builds` may be builds on the Mac builders (iOS and Apple TV) at once, across all your accounts.
+       */
+      concurrent_builds_mac: number;
       /** Concurrent Sessions */
       concurrent_sessions: number;
     };
@@ -2570,7 +3154,7 @@ export interface components {
       partner: string;
       /**
        * Prices
-       * @description Unit price per billing unit, in whole micro-USD (1,000,000 = $1.00). Keys: `streaming_minute` (per minute of streaming), `build_minute` (per metered build minute), `build_minute_over_limit` (an extra charge per build minute past an account's monthly limit and the period's extra build minutes, on top of `build_minute`), `storage_gb_month` (per GB-month: the daily peak storage averaged over the month, 1 GB = 10^9 bytes). Only the keys your contract sets appear; new keys may be added.
+       * @description Unit price per billing unit, in whole micro-USD (1,000,000 = $1.00). Keys: `streaming_minute` (per minute of streaming), `build_minute` (per build minute on the Linux builders), `build_minute_over_limit` (an extra charge per build minute past an account's monthly limit and the period's extra build minutes, on top of `build_minute`), `build_minute_mac` and `build_minute_mac_over_limit` (the same two for minutes on the Mac builders), `storage_gb_month` (per GB-month: the daily peak storage averaged over the month, 1 GB = 10^9 bytes). Only the keys your contract sets appear; new keys may be added.
        */
       prices: {
         [key: string]: number;
@@ -2580,7 +3164,7 @@ export interface components {
       rate_limits: components['schemas']['RateLimits'];
       /**
        * Usage Thresholds
-       * @description Monthly usage lines across all your accounts, each list ascending. Units: `streaming_seconds`, `build_minutes`, `build_minutes_over_limit`. Only the units your contract sets appear; new units may be added.
+       * @description Monthly usage lines across all your accounts, each list ascending. Units: `streaming_seconds`, `build_minutes`, `build_minutes_over_limit`, `build_minutes_mac`, `build_minutes_mac_over_limit`. Only the units your contract sets appear; new units may be added.
        */
       usage_thresholds: {
         [key: string]: number[];
@@ -2732,7 +3316,7 @@ export interface components {
     };
     /**
      * Error
-     * @description The error object. `code` is stable (an open set: new codes may be added); `field` names the offending member by its JSON path (`allowed_ips[0]`) when there is one; a code may add its own fields (`required_scope`, `reason`, `max`, `id`). `x-vibeview-error-codes` lists the codes known today, each with its HTTP status (null when it is sent with more than one) and its meaning.
+     * @description The error object. `code` is stable (an open set: new codes may be added); `field` names the offending member by its JSON path (`allowed_ips[0]`) when there is one; a code may add its own fields (`required_scope`, `reason`, `max`, `id`, `unit`). `x-vibeview-error-codes` lists the codes known today, each with its HTTP status (null when it is sent with more than one) and its meaning.
      */
     Error: {
       code: string;
@@ -2780,7 +3364,8 @@ export interface components {
      *     ``share_removed`` or ``partner_terminated``), each an open set; on ``session.created``
      *     of a session an embed key's visitor started, ``created_via`` (``embed``), ``embed_key``
      *     (the key's id) and ``visitor`` (the visitor token's ``sub``); on ``app.uploaded``,
-     *     ``app_build`` (the new app build); each absent from every other event.
+     *     ``app_build`` (the new app build); on ``credential.expiring``, ``expiry`` (when the
+     *     credential stops signing and which notice it is); each absent from every other event.
      */
     EventData: {
       /** App Build */
@@ -2791,12 +3376,33 @@ export interface components {
       cutoff?: components['schemas']['EventCutoff'];
       /** Embed Key */
       embed_key?: string;
+      /** Expiry */
+      expiry?: components['schemas']['EventExpiry'];
       /** Object */
       object: Record<string, unknown>;
       /** Reason */
       reason?: string;
       /** Visitor */
       visitor?: string;
+    };
+    /**
+     * EventExpiry
+     * @description When the credential a ``credential.expiring`` names stops signing: ``expires`` (unix
+     *     seconds, the earlier of its certificate's and its profile's ends), ``days_left`` (whole
+     *     days to it, a part day counted as one), ``threshold`` (the notice: `30` or `7` days
+     *     before; an open set) and ``expiring`` (which part ends first: `certificate` or
+     *     `profile`, and `profile` when both end the same day, the part a refused build names; an
+     *     open set).
+     */
+    EventExpiry: {
+      /** Days Left */
+      days_left: number;
+      /** Expires */
+      expires: number;
+      /** Expiring */
+      expiring: string;
+      /** Threshold */
+      threshold: number;
     };
     /** EventList */
     EventList: {
@@ -2844,8 +3450,19 @@ export interface components {
       [key: string]: unknown;
     };
     /**
+     * ExportComplianceAnswer
+     * @description The app's export-compliance answer.
+     */
+    ExportComplianceAnswer: {
+      /**
+       * Uses Non Exempt Encryption
+       * @description Whether the app uses encryption that is not exempt (Apple's export-compliance question).
+       */
+      uses_non_exempt_encryption: boolean;
+    };
+    /**
      * Extra
-     * @description Extra streaming and build minutes of the account: each used only after the period's
+     * @description Extra streaming, build and Mac build minutes of the account: each used only after the period's
      *     monthly minutes of its kind are used up, and ending with the period (`expires_at`, unix
      *     seconds, the period's `end`): what is left is not carried over.
      */
@@ -2855,6 +3472,11 @@ export interface components {
        * @description Extra build minutes left now, in whole minutes.
        */
       build_minutes: number;
+      /**
+       * Build Minutes Mac
+       * @description Extra Mac build minutes left now, in whole minutes.
+       */
+      build_minutes_mac: number;
       /** Expires At */
       expires_at: number;
       /**
@@ -2865,9 +3487,9 @@ export interface components {
     };
     /**
      * ExtraMinutesAdd
-     * @description Extra streaming minutes, extra build minutes or both to add to one period of the
-     *     account: each member optional, at least one sent. Both sent: both are added to the same
-     *     period, or neither is.
+     * @description Extra streaming minutes, extra build minutes and extra Mac build minutes to add to one
+     *     period of the account: each member optional, at least one sent. With more than one sent,
+     *     all are added to the same period, or none is.
      */
     ExtraMinutesAdd: {
       /**
@@ -2876,8 +3498,13 @@ export interface components {
        */
       build_minutes?: number;
       /**
+       * Build Minutes Mac
+       * @description Mac build minutes (iOS and Apple TV builds) to add, 1 to 100,000. A period's added total is at most 1,000,000 (422 `invalid_request`).
+       */
+      build_minutes_mac?: number;
+      /**
        * Period Start
-       * @description The period to add to, by its start (unix seconds, as `period.start` and `cutoff.period.start` give it). Default: the account's current period. The previous period is accepted only while what you add to it is still counted there: for `streaming_minutes`, while a session that started in it is still running (to extend that session); for `build_minutes`, while a build created in it is still queued or running (its `minutes` still null); with both, while both hold. Any other value is 422 `invalid_request`.
+       * @description The period to add to, by its start (unix seconds, as `period.start` and `cutoff.period.start` give it). Default: the account's current period. The previous period is accepted only while what you add to it is still counted there: for `streaming_minutes`, while a session that started in it is still running (to extend that session); for `build_minutes`, while a build created in it is still queued or running (its `minutes` still null); for `build_minutes_mac`, while a Mac build created in it is; with more than one, while each holds. Any other value is 422 `invalid_request`.
        */
       period_start?: number | null;
       /**
@@ -2888,8 +3515,8 @@ export interface components {
     };
     /**
      * ExtraUpdate
-     * @description Set what is left of the account's extra streaming minutes, extra build minutes or both
-     *     in its current period: each member optional, at least one sent.
+     * @description Set what is left of the account's extra streaming minutes, extra build minutes and extra
+     *     Mac build minutes in its current period: each member optional, at least one sent.
      */
     ExtraUpdate: {
       /**
@@ -2897,6 +3524,11 @@ export interface components {
        * @description What is LEFT of the account's extra build minutes in its current period from now on, 0 to 100,000, in whole minutes. It replaces whatever was added before it, including an add a moment earlier: use `POST .../extra-minutes` while builds run, and this to settle. A build that finishes later in the period uses what you leave.
        */
       build_minutes?: number;
+      /**
+       * Build Minutes Mac
+       * @description What is LEFT of the account's extra Mac build minutes (iOS and Apple TV builds) in its current period from now on, 0 to 100,000, in whole minutes, as `build_minutes` for the builds that count in `build_minutes_mac`.
+       */
+      build_minutes_mac?: number;
       /**
        * Streaming Minutes
        * @description What is LEFT of the account's extra streaming minutes in its current period from now on, 0 to 100,000, in whole minutes (up to 59 seconds can remain). It replaces whatever was added before it, including an add a moment earlier: use `POST .../extra-minutes` while sessions run, and this to settle. It is the account's whole period, not one session's: with other sessions running, leave what they still need (0 only when none is running).
@@ -2906,8 +3538,13 @@ export interface components {
     /** Limits */
     Limits: {
       /**
+       * Build Minutes Mac Per Month
+       * @description Cloud build minutes per period of the account on the Mac builders (iOS and Apple TV builds).
+       */
+      build_minutes_mac_per_month: number;
+      /**
        * Build Minutes Per Month
-       * @description Cloud build minutes per period of the account.
+       * @description Cloud build minutes per period of the account, on the Linux builders (every build that does not count in `build_minutes_mac_per_month`).
        */
       build_minutes_per_month: number;
       /** Collab Guests Per Session */
@@ -3532,21 +4169,39 @@ export interface components {
      *     builds with. ``id`` is `sgc_` and 16 hex characters. ``app`` is the app it signs (an
      *     app id of the account), or null for every app of the account that has no credential
      *     of its own. ``platform``: `android` (an Android upload keystore, also used for Android
-     *     TV builds; an open set). ``kind``: `android_keystore` (an open set). ``fingerprint``:
-     *     the SHA-256 of the keystore's certificate as `cert-sha256:<hex>` (what `keytool -list -v`
-     *     prints), or of the file as `file-sha256:<hex>` when VibeView cannot open the keystore
-     *     (an older JKS keystore); null when unknown. ``generated``: VibeView made it
-     *     (`POST /signing-credentials/generate`); its file and passwords are never returned by
+     *     TV builds), `ios` or `tvos` (an Apple distribution certificate with the app's App Store
+     *     profile; an open set). ``kind``: `android_keystore` or `ios_distribution` (an open set).
+     *     ``fingerprint``: for a keystore the SHA-256 of its certificate as `cert-sha256:<hex>`
+     *     (what `keytool -list -v` prints), or of the file as `file-sha256:<hex>` when VibeView
+     *     cannot open the keystore (an older JKS keystore); for an Apple certificate its SHA-1 as
+     *     bare hex (what Keychain Access shows); null when unknown. ``generated``: VibeView made it
+     *     (`POST /signing-credentials/generate`); its files and passwords are never returned by
      *     the API. ``exported``: a person with the partner admin permission exported its current
-     *     keystore; always false for an uploaded credential (you hold the file you uploaded). A
-     *     generated credential that signed a build and is not exported is never replaced or
-     *     deleted without `confirm_signing_material_loss=true`. ``created`` is unix seconds.
+     *     material; always false for an uploaded credential (you hold the file you uploaded). A
+     *     generated keystore that signed a build and is not exported is never replaced or
+     *     deleted without `confirm_signing_material_loss=true` (an Apple certificate can be made
+     *     again: never refused). ``created`` is unix seconds.
+     *
+     *     An `ios_distribution` credential also carries ``certificate_expires`` (when the
+     *     certificate ends), ``profile_expires`` (when the profile ends; null when VibeView could
+     *     not read it) and ``expires`` (the earlier of the two: when the credential stops
+     *     signing), all unix seconds. They are absent from every other kind.
      */
     SigningCredential: {
       /** App */
       app: string | null;
+      /**
+       * Certificate Expires
+       * @description `ios_distribution` only: when the certificate ends, unix seconds.
+       */
+      certificate_expires?: number | null;
       /** Created */
       created: number;
+      /**
+       * Expires
+       * @description `ios_distribution` only: the earlier of `certificate_expires` and `profile_expires`, unix seconds: when the credential stops signing.
+       */
+      expires?: number | null;
       /** Exported */
       exported: boolean;
       /** Fingerprint */
@@ -3570,6 +4225,11 @@ export interface components {
       object: 'signing_credential';
       /** Platform */
       platform: string;
+      /**
+       * Profile Expires
+       * @description `ios_distribution` only: when the profile ends, unix seconds; null when it could not be read.
+       */
+      profile_expires?: number | null;
     };
     /** SigningCredentialDeleted */
     SigningCredentialDeleted: {
@@ -3592,16 +4252,28 @@ export interface components {
     };
     /**
      * SigningCredentialGenerate
-     * @description A new Android upload keystore, made by VibeView. Its file and passwords are never
-     *     returned to your server: only a person with the partner admin permission can export
-     *     them, on the dashboard's Partner page.
+     * @description A new signing credential, made by VibeView: an Android upload keystore, or, for an
+     *     iOS or tvOS app, an Apple distribution certificate and App Store profile made in the
+     *     customer's Apple team with the account's App Store Connect key. Its files and passwords
+     *     are never returned to your server: only a person with the partner admin permission can
+     *     export them, on the dashboard's Partner page.
      */
     SigningCredentialGenerate: {
       /**
        * App
-       * @description An app id of the account's own Android or Android TV app; omit it for every app of the account.
+       * @description An app id of the account's own app: Android or Android TV for a keystore (omit it for every app of the account), iOS or tvOS for an Apple certificate (required).
        */
       app?: string | null;
+      /**
+       * Asc Key
+       * @description Apple only: the name of the account's App Store Connect key to make it with; omit it when the account has one key.
+       */
+      asc_key?: string | null;
+      /**
+       * Kind
+       * @description Optional: `android_keystore` or `ios_distribution`. It must fit the app's platform, which decides it when omitted.
+       */
+      kind?: ('android_keystore' | 'ios_distribution') | null;
       /**
        * Name
        * @description 1 to 256 characters.
@@ -3624,42 +4296,61 @@ export interface components {
     };
     /**
      * SigningCredentialUpload
-     * @description An Android upload keystore in PKCS#12 format and its passwords, sent as
-     *     `multipart/form-data`. ``name`` names the credential in its scope: ``app`` (one of the
-     *     account's own Android or Android TV apps) or, without it, the whole account. Uploading
-     *     under a name the scope already has replaces that credential's keystore (the same id).
+     * @description A signing credential, sent as `multipart/form-data`: an Android upload keystore in
+     *     PKCS#12 format and its passwords (`store_password`, `key_password`, `key_alias`), or an
+     *     Apple distribution certificate (`file`, a .p12), its `p12_password` and the app's App Store
+     *     profile (`profile`). ``name`` names the credential in its scope: ``app`` or, for a
+     *     keystore without it, the whole account. The app's platform decides the kind: an Android
+     *     or Android TV app takes a keystore, an iOS or tvOS app (required for Apple) a
+     *     certificate. Uploading under a name the scope already has replaces that credential of the
+     *     same kind (the same id).
      */
     SigningCredentialUpload: {
       /**
        * App
-       * @description An app id of the account's own Android or Android TV app; omit it for every app of the account.
+       * @description An app id of the account's own app: Android or Android TV for a keystore (omit it for every app of the account), iOS or tvOS for an Apple certificate (required).
        */
       app?: string | null;
       /**
        * File
-       * @description The keystore file, PKCS#12 (not JKS or JCEKS), at most 256 KB.
+       * @description The keystore file, PKCS#12 (not JKS or JCEKS), or the Apple certificate's .p12 with its private key; at most 256 KB.
        */
       file: string;
       /**
        * Key Alias
-       * @description The key's alias in the keystore.
+       * @description Android keystore (required): the key's alias in the keystore.
        */
-      key_alias: string;
+      key_alias?: string | null;
       /**
        * Key Password
-       * @description The store password again: a PKCS#12 keystore has one password for the store and its key.
+       * @description Android keystore (required): the store password again: a PKCS#12 keystore has one password for the store and its key.
        */
-      key_password: string;
+      key_password?: string | null;
+      /**
+       * Kind
+       * @description Optional: `android_keystore` or `ios_distribution`. It must fit the app's platform, which decides it when omitted.
+       */
+      kind?: ('android_keystore' | 'ios_distribution') | null;
       /**
        * Name
        * @description 1 to 256 characters.
        */
       name: string;
       /**
-       * Store Password
-       * @description At least 8 characters, no line break.
+       * P12 Password
+       * @description Apple certificate (required): the password of the .p12. At least 8 characters, no line break.
        */
-      store_password: string;
+      p12_password?: string | null;
+      /**
+       * Profile
+       * @description Apple certificate (required): the app's App Store provisioning profile (.mobileprovision), at most 256 KB.
+       */
+      profile?: string | null;
+      /**
+       * Store Password
+       * @description Android keystore (required): the store password. At least 8 characters, no line break.
+       */
+      store_password?: string | null;
     };
     /**
      * StoreKey
@@ -3775,33 +4466,63 @@ export interface components {
     /**
      * Submission
      * @description A store submission of one of the account's builds. ``store`` (an open set): `play`
-     *     (Google Play) today. ``track``: the Google Play track it went to (null for another
-     *     store). ``status`` (an open set): `queued` (waiting to upload), `running` (uploading, or
+     *     (Google Play), `app_store` (App Store Connect and TestFlight). ``track``: the Google Play
+     *     track it went to, or `testflight` for the App Store (null for a store without one).
+     *     ``status`` (an open set): `queued` (waiting to upload), `running` (uploading, or
      *     the store is still processing it), `succeeded` (the store took it), `failed`,
-     *     `needs_action` (the store waits for the developer account's owner). ``state`` (an open
+     *     `needs_action` (the store waits for the developer account's owner: ``needs_action_reason``
+     *     says what for), `cancelled` (a TestFlight submission cancelled while its upload waited).
+     *     ``state`` (an open
      *     set): what the store did with it, in more detail: `uploading`, `submission_failed`,
      *     `released` (released to Internal testing), `draft` (a draft in Play Console),
      *     `not_sent` (saved in Play Console, not sent for review), `sent` (sent to another track,
-     *     or as a staged rollout), and more that other stores add; treat an unknown one by its
+     *     or as a staged rollout), for the App Store `uploaded` (in TestFlight, sent to no group),
+     *     `processing`, `distributing`, `in_review` (in Beta App Review), `waiting_on_apple`,
+     *     `available` (its groups' testers can install it), `needs_action`, `distribution_failed`,
+     *     `stopped`, `cancelled`, and more that other stores add; treat an unknown one by its
      *     ``status``. ``failure_reason`` (an open set; null unless ``status`` is `failed`):
-     *     `store_key_not_found` (the Google Play key it named was deleted), `account_unavailable`,
-     *     `capability_disabled`, `submission_error` (the store, or the request itself, refused
-     *     it; ``error_summary`` says why), `internal` (VibeView's side could not finish it; try
-     *     again). ``play_key``: the name of the account's Google
+     *     `store_key_not_found` (the store key it named was deleted), `account_unavailable`,
+     *     `capability_disabled`, `submission_not_allowed_on_test` (a TestFlight group is external
+     *     now and the account's partner is a test partner), `apple_app_not_found`,
+     *     `apple_agreement_required`, `store_key_invalid`, `store_unavailable` (a TestFlight submission
+     *     was not through its upload 7 days after it first waited, for that reason), `beta_group_not_found`
+     *     (a build sent when it succeeded named a TestFlight group the app does not have),
+     *     `submission_error` (the store, or the
+     *     request itself, refused it; ``error_summary`` says why), `internal` (VibeView's side
+     *     could not finish it; try again). ``play_key``: the name of the account's Google
      *     Play key it named, null when it named none (the account's only key, or the one named
      *     `play`, signs it). ``version_code`` and ``version_name``: the version sent to the
      *     store (read from the build's file when it is submitted, confirmed by the store's
-     *     answer), null when unknown. ``created`` and ``finished`` are unix seconds.
+     *     answer), null when unknown; for the App Store ``version_name`` is the build's version
+     *     and ``build_number`` its build number. ``asc_key``: the name of the App Store Connect
+     *     key it uploads with. ``beta_groups``: the TestFlight groups it goes to (empty: uploaded
+     *     to no group; null for another store). ``release_notes``: the notes sent with it (What to
+     *     Test for TestFlight). ``export_compliance``: the TestFlight export-compliance answer and
+     *     its source, null while there is none. ``needs_action_reason`` (an open set; null unless
+     *     ``status`` is `needs_action`): `apple_app_not_found`, `apple_agreement_required`,
+     *     `store_key_invalid`, `store_key_not_found`, `store_key_insufficient_role`, `store_unavailable`,
+     *     `store_refused`, `store_processing_delayed`, `export_compliance_required`,
+     *     `export_compliance_documents_required`, `release_notes_required`,
+     *     `beta_test_information_required`, `beta_review_contact_required`, `beta_review_in_progress`,
+     *     `beta_review_rejected` (what each asks of the developer account: the publishing guide).
+     *     ``created`` and ``finished`` are unix seconds. Every `needs_action_reason` and `failure_reason` known today is listed in `x-vibeview-submission-reasons`; new values may be added.
      */
     Submission: {
       /** App */
       app: string | null;
+      /** Asc Key */
+      asc_key: string | null;
+      /** Beta Groups */
+      beta_groups: components['schemas']['SubmissionBetaGroup'][] | null;
       /** Build */
       build: string | null;
+      /** Build Number */
+      build_number: string | null;
       /** Created */
       created: number;
       /** Error Summary */
       error_summary: string | null;
+      export_compliance: components['schemas']['SubmissionExportCompliance'] | null;
       /** Failure Reason */
       failure_reason: string | null;
       /** Finished */
@@ -3810,6 +4531,8 @@ export interface components {
       id: string;
       /** Livemode */
       livemode: boolean;
+      /** Needs Action Reason */
+      needs_action_reason: string | null;
       /**
        * Object
        * @default submission
@@ -3819,6 +4542,8 @@ export interface components {
       object: 'submission';
       /** Play Key */
       play_key: string | null;
+      /** Release Notes */
+      release_notes: string | null;
       /** State */
       state: string;
       /** Status */
@@ -3831,6 +4556,35 @@ export interface components {
       version_code: number | null;
       /** Version Name */
       version_name: string | null;
+    };
+    /**
+     * SubmissionBetaGroup
+     * @description A TestFlight group a submission is sent to. ``internal``: an internal group (the
+     *     team's own testers) or an external one; null while the group is not looked up yet (a
+     *     build sent when it succeeded, waiting for App Store Connect: its groups are looked up when
+     *     the upload goes on). ``state`` (an open set): `pending` (not added
+     *     yet), `added` (its testers can install the build), `in_review` (an external group, added
+     *     while the build waits for Apple's Beta App Review), `skipped` (it no longer exists in App
+     *     Store Connect), `needs_action`, `failed`.
+     */
+    SubmissionBetaGroup: {
+      /** Internal */
+      internal: boolean | null;
+      /** Name */
+      name: string;
+      /** State */
+      state: string;
+    };
+    /**
+     * SubmissionCheckRequest
+     * @description Check again: optionally with the app's export-compliance answer.
+     */
+    SubmissionCheckRequest: {
+      /**
+       * Uses Non Exempt Encryption
+       * @description The app's export-compliance answer (whether it uses encryption that is not exempt), for a submission waiting on it: saved for the app (its later builds use it too).
+       */
+      uses_non_exempt_encryption?: boolean | null;
     };
     /**
      * SubmissionCreate
@@ -3874,6 +4628,43 @@ export interface components {
        */
       track: 'internal' | 'alpha' | 'beta' | 'production';
     };
+    /**
+     * SubmissionCreateRequest
+     * @description A submission of one of the account's builds: to Google Play (an Android or Android TV
+     *     build, no `store`), or to TestFlight (an iOS or Apple TV build, `store` `app_store`).
+     */
+    SubmissionCreateRequest:
+      | components['schemas']['SubmissionCreate']
+      | components['schemas']['AppStoreSubmissionCreate'];
+    /**
+     * SubmissionExportCompliance
+     * @description The export-compliance answer the submission goes with, and where it came from
+     *     (``source``, an open set): `build` (the build's own `ITSAppUsesNonExemptEncryption`),
+     *     `submission` (the request's `uses_non_exempt_encryption`), `app` (the answer saved for
+     *     the app).
+     */
+    SubmissionExportCompliance: {
+      /** Source */
+      source: string;
+      /** Uses Non Exempt Encryption */
+      uses_non_exempt_encryption: boolean;
+    };
+    /**
+     * SubmissionGroupsAdd
+     * @description More TestFlight groups for a build whose distribution finished, by name.
+     */
+    SubmissionGroupsAdd: {
+      /**
+       * Beta Groups
+       * @description The app's TestFlight groups to send the build to as well, by name (at most 50). An account of a test partner sends to internal groups only.
+       */
+      beta_groups?: string[] | null;
+      /**
+       * Release Notes
+       * @description New What to Test notes (at most 4,000 characters). External groups need notes when the build has none.
+       */
+      release_notes?: string | null;
+    };
     /** SubmissionList */
     SubmissionList: {
       /** Data */
@@ -3912,6 +4703,156 @@ export interface components {
       status: string;
       /** Submission */
       submission: string;
+    };
+    /** SubmissionTestflightGroupList */
+    SubmissionTestflightGroupList: {
+      /** Data */
+      data: components['schemas']['TestflightGroup'][];
+      /** Has More */
+      has_more: boolean;
+      /**
+       * Object
+       * @default list
+       * @constant
+       * @enum {string}
+       */
+      object: 'list';
+    };
+    /**
+     * SubmitRequest
+     * @description A build's `submit`: the Google Play shape, or the App Store shape (`store`
+     *     `app_store`).
+     */
+    SubmitRequest:
+      | components['schemas']['BuildSubmitRequest']
+      | components['schemas']['AppStoreSubmitRequest'];
+    /**
+     * TestInformationUpdate
+     * @description One language's TestFlight test information. Only the members sent change; Apple keeps a
+     *     value once set (an empty one is refused).
+     */
+    TestInformationUpdate: {
+      /**
+       * Asc Key
+       * @description The name of the account's App Store Connect key to use (its name, never its file). Without it: the account's only key.
+       */
+      asc_key?: string | null;
+      /**
+       * Description
+       * @description What the beta is about (required for a new language).
+       */
+      description?: string | null;
+      /**
+       * Feedback Email
+       * @description Where testers send feedback (the primary language needs one).
+       */
+      feedback_email?: string | null;
+      /**
+       * Locale
+       * @description The language, as App Store Connect names it (`en-US`).
+       */
+      locale: string;
+      /**
+       * Marketing Url
+       * @description An http(s) URL.
+       */
+      marketing_url?: string | null;
+      /**
+       * Privacy Policy Url
+       * @description An http(s) URL.
+       */
+      privacy_policy_url?: string | null;
+      /**
+       * Tvos Privacy Policy
+       * @description An Apple TV app's privacy policy text.
+       */
+      tvos_privacy_policy?: string | null;
+    };
+    /**
+     * TestflightGroup
+     * @description A TestFlight group of an account's app, by name (Apple's ids are never published): the
+     *     same object in an app's TestFlight details (``groups``) and in a submission's list of groups
+     *     (``GET /submissions/{id}/testflight/groups``). A submission's own ``beta_groups`` items are
+     *     a smaller object (``name``, ``internal``, ``state``: the groups that submission goes to and
+     *     how far each got). ``app``: the account's app it belongs to (null in a submission's list
+     *     when the submission's build has no app). ``internal``: the
+     *     team's own testers, else external testers (Beta App Review applies). ``all_builds``: it gets
+     *     every build by itself (adding one is skipped). ``added``: in a submission's list of groups,
+     *     whether that build already goes to the group; null anywhere else.
+     */
+    TestflightGroup: {
+      /** Added */
+      added: boolean | null;
+      /** All Builds */
+      all_builds: boolean;
+      /** App */
+      app: string | null;
+      /** Internal */
+      internal: boolean;
+      /** Livemode */
+      livemode: boolean;
+      /** Name */
+      name: string;
+      /**
+       * Object
+       * @default testflight_group
+       * @constant
+       * @enum {string}
+       */
+      object: 'testflight_group';
+    };
+    /**
+     * TestflightGroupCreate
+     * @description A new TestFlight group of the app.
+     */
+    TestflightGroupCreate: {
+      /**
+       * Asc Key
+       * @description The name of the account's App Store Connect key to use (its name, never its file). Without it: the account's only key.
+       */
+      asc_key?: string | null;
+      /**
+       * Internal
+       * @description An internal group (the team's own testers) or external. An account of a test partner creates internal groups only.
+       */
+      internal: boolean;
+      /**
+       * Name
+       * @description 1 to 50 characters (trimmed); a name the app has not.
+       */
+      name: string;
+    };
+    /**
+     * TestflightTestInformation
+     * @description One language's TestFlight test information of an account's app. ``complete``: it has a
+     *     description, and the primary language also a feedback email.
+     */
+    TestflightTestInformation: {
+      /** App */
+      app: string;
+      /** Complete */
+      complete: boolean | null;
+      /** Description */
+      description: string | null;
+      /** Feedback Email */
+      feedback_email: string | null;
+      /** Livemode */
+      livemode: boolean;
+      /** Locale */
+      locale: string;
+      /** Marketing Url */
+      marketing_url: string | null;
+      /**
+       * Object
+       * @default testflight_test_information
+       * @constant
+       * @enum {string}
+       */
+      object: 'testflight_test_information';
+      /** Privacy Policy Url */
+      privacy_policy_url: string | null;
+      /** Tvos Privacy Policy */
+      tvos_privacy_policy: string | null;
     };
     /** TokenCreate */
     TokenCreate: {
@@ -4017,12 +4958,16 @@ export interface components {
      * @description The account's current period so far (``period``: unix seconds, ``end``
      *     exclusive). Whole numbers only: ``streaming_seconds`` (sessions that started in the
      *     period, live ones included, rounded down), ``build_minutes`` (every metered minute of
-     *     the period's finished builds, within the limit or past it, each build rounded up to
-     *     whole minutes as it is metered), ``storage_bytes`` (stored now).
+     *     the period's finished builds on the Linux builders (every build not in
+     *     ``build_minutes_mac``), within the limit or past it, each build rounded up to whole
+     *     minutes as it is metered), ``build_minutes_mac`` (the same, for builds on the Mac
+     *     builders: iOS and Apple TV), ``storage_bytes`` (stored now).
      */
     Usage: {
       /** Build Minutes */
       build_minutes: number;
+      /** Build Minutes Mac */
+      build_minutes_mac: number;
       period: components['schemas']['Period'];
       /** Storage Bytes */
       storage_bytes: number;
@@ -4038,6 +4983,8 @@ export interface components {
       as_of: number;
       /** Build Minutes */
       build_minutes: number;
+      /** Build Minutes Mac */
+      build_minutes_mac: number;
       period: components['schemas']['Period'];
       /** Storage Bytes */
       storage_bytes: number;
@@ -4067,8 +5014,9 @@ export interface components {
      * UsagePrice
      * @description The unit price of the contract in force at the end of the record's day, for the
      *     unit's price key (`streaming_minute`, `build_minute`, `build_minute_over_limit`,
-     *     `storage_gb_month`), in whole micro-dollars (1,000,000 = $1.00). Never an amount: a
-     *     month's amount is computed from the month's records and their prices.
+     *     `build_minute_mac`, `build_minute_mac_over_limit`, `storage_gb_month`), in whole
+     *     micro-dollars (1,000,000 = $1.00). Never an amount: a month's amount is computed from
+     *     the month's records and their prices.
      */
     UsagePrice: {
       /**
@@ -4678,7 +5626,7 @@ export interface operations {
          * @description The app's platform.
          * @example android
          */
-        platform: 'android' | 'androidtv';
+        platform: 'android' | 'androidtv' | 'ios' | 'tvos';
       };
       cookie?: never;
     };
@@ -4874,6 +5822,202 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['AppBuild'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  set_app_export_compliance: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example 0000000000 */
+        app_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExportComplianceAnswer'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppExportCompliance'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_app_testflight: {
+    parameters: {
+      query?: {
+        /** @description The name of the account's App Store Connect key to use (its name, never its file). Without it: the account's only key. */
+        asc_key?: string | null;
+      };
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example 0000000000 */
+        app_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppTestflight'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_app_beta_group: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer. */
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        /** @example 0000000000 */
+        app_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TestflightGroupCreate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TestflightGroup'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  set_app_beta_review_contact: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example 0000000000 */
+        app_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BetaReviewContactUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BetaReviewContact'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  set_app_beta_test_information: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example 0000000000 */
+        app_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TestInformationUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TestflightTestInformation'];
         };
       };
       /** @description Error */
@@ -5977,7 +7121,7 @@ export interface operations {
         to?: string | null;
         /** @description Only this account (`org_...`), deleted ones included. */
         account?: string | null;
-        /** @description Only this usage unit: `streaming_seconds`, `build_minutes`, `build_minutes_over_limit` or `storage_bytes`. */
+        /** @description Only this usage unit: `streaming_seconds`, `build_minutes`, `build_minutes_over_limit`, `build_minutes_mac`, `build_minutes_mac_over_limit` or `storage_bytes`. */
         unit?: string | null;
         /** @description 1 to 100. */
         limit?: number;
@@ -6750,7 +7894,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The scope had a credential of that name: its keystore was replaced (the same id). */
+      /** @description The scope had a credential of that name and kind: it was replaced (the same id). */
       200: {
         headers: {
           [name: string]: unknown;
@@ -6766,6 +7910,160 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SigningCredential'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_asc_keys: {
+    parameters: {
+      query?: {
+        /** @description 1 to 100. */
+        limit?: number;
+        /** @description A store key id from a previous page: the page after it. */
+        starting_after?: string | null;
+      };
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppStoreKeyList'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  add_asc_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer. */
+        'Idempotency-Key'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['AppStoreKeyUpload'];
+      };
+    };
+    responses: {
+      /** @description The account had a key of that name: it was replaced (the same id). */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppStoreKey'];
+        };
+      };
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppStoreKey'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_asc_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example asckey_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoreKeyDeleted'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  test_asc_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example asckey_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppStoreKeyCheck'];
         };
       };
       /** @description Error */
@@ -6976,6 +8274,8 @@ export interface operations {
       query?: {
         /** @description `true` proceeds although a generated keystore that signed a build was never exported: that keystore is lost for good. Default `false` (409 `signing_material_not_exported`). */
         confirm_signing_material_loss?: boolean;
+        /** @description `true` also revokes the credential's distribution certificate in the customer's Apple team, first (one of the account's store calls; it also needs `store_keys:write`). Only for an Apple certificate VibeView generated, never exported, that no other credential holds (in this account or another account of yours); otherwise 422 `invalid_request`. Default `false`: nothing is revoked. */
+        revoke_certificate?: boolean;
       };
       header?: {
         /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
@@ -7064,7 +8364,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['SubmissionCreate'];
+        'application/json': components['schemas']['SubmissionCreateRequest'];
       };
     };
     responses: {
@@ -7123,6 +8423,45 @@ export interface operations {
       };
     };
   };
+  check_submission: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example sub_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmissionCheckRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Submission'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   get_submission_log: {
     parameters: {
       query?: {
@@ -7161,6 +8500,117 @@ export interface operations {
       };
     };
   };
+  stop_submission: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example sub_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Submission'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_submission_beta_groups: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example sub_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SubmissionTestflightGroupList'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  add_submission_beta_groups: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer. */
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        /** @example sub_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmissionGroupsAdd'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Submission'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_account_usage: {
     parameters: {
       query?: {
@@ -7168,7 +8618,7 @@ export interface operations {
         from?: string | null;
         /** @description A UTC day, YYYY-MM-DD, inclusive. Default: today. A range covers at most 92 days. */
         to?: string | null;
-        /** @description Only this usage unit: `streaming_seconds`, `build_minutes`, `build_minutes_over_limit` or `storage_bytes`. */
+        /** @description Only this usage unit: `streaming_seconds`, `build_minutes`, `build_minutes_over_limit`, `build_minutes_mac`, `build_minutes_mac_over_limit` or `storage_bytes`. */
         unit?: string | null;
         /** @description 1 to 100. */
         limit?: number;

@@ -46,15 +46,25 @@ export class UsageResource extends VibeView {}
 export class SessionsResource extends VibeView {}
 export class CollabResource extends VibeView {}
 export class PlayKeysResource extends VibeView {}
+export class AppStoreKeysResource extends VibeView {}
 export class SigningCredentialsResource extends VibeView {}
 export class BuildVariablesResource extends VibeView {}
 export class BuildsResource extends VibeView {}
 export class SubmissionsResource extends VibeView {}
+export class TestflightResource extends VibeView {}
 export function signVisitorToken(): never {
   refuse();
 }
 export const VISITOR_TOKEN_MAX_TTL = 900;
 export const ERROR_CODES: Record<string, never> = new Proxy({}, { get: refuse, ownKeys: refuse });
 export const EVENT_TYPES: Record<string, never> = new Proxy({}, { get: refuse, ownKeys: refuse });
+export const NEEDS_ACTION_REASONS: readonly never[] = new Proxy([], {
+  get: refuse,
+  ownKeys: refuse,
+});
+export const SUBMISSION_FAILURE_REASONS: readonly never[] = new Proxy([], {
+  get: refuse,
+  ownKeys: refuse,
+});
 
 refuse();

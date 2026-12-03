@@ -39,6 +39,12 @@ export class APIError extends VibeViewError {
   readonly headers: Readonly<Record<string, string>>;
   /** The answer's `Retry-After` in milliseconds, when it sent one (any status). */
   readonly retryAfterMs: number | undefined;
+  /**
+   * On a `403 build_minutes_exhausted`: which minutes ran out, `build_minutes` (Linux builders)
+   * or `build_minutes_mac` (iOS and Apple TV builds); the member to raise with
+   * `accounts.addExtraMinutes`. Absent on every other error.
+   */
+  readonly unit?: string;
 
   constructor(init: APIErrorInit) {
     super(init.message);
@@ -49,6 +55,8 @@ export class APIError extends VibeViewError {
     if (typeof init.error.field === 'string') this.field = init.error.field;
     this.headers = init.headers;
     this.retryAfterMs = init.retryAfterMs;
+    if (this.code === 'build_minutes_exhausted' && typeof init.error.unit === 'string')
+      this.unit = init.error.unit;
   }
 }
 

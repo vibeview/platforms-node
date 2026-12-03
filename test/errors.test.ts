@@ -69,6 +69,22 @@ describe('APIError', () => {
     expect(code in ERROR_CODES).toBe(false);
   });
 
+  it('a build_minutes_exhausted names its unit; no other error has one', async () => {
+    const error = (await errorFrom(403, {
+      error: {
+        code: 'build_minutes_exhausted',
+        message: 'This account has too few Mac build minutes left this period.',
+        request_id: 'req_4',
+        unit: 'build_minutes_mac',
+      },
+    })) as APIError;
+    expect(error.unit).toBe('build_minutes_mac');
+    const other = (await errorFrom(403, {
+      error: { code: 'capability_disabled', message: 'No.', request_id: 'req_5', unit: 'x' },
+    })) as APIError;
+    expect(other.unit).toBeUndefined();
+  });
+
   it('a RateLimitError carries limit and retryAfterMs', async () => {
     const error = await errorFrom(
       429,

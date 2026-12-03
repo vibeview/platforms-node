@@ -153,17 +153,18 @@ export class AccountsResource {
   }
 
   /**
-   * Gives the account extra streaming minutes, extra build minutes or both for one period:
+   * Gives the account extra streaming, build or Mac build minutes for one period:
    * each used only once that period's monthly minutes of its kind are used up, and ending
-   * with it (`account.extra.expires_at`). Each call adds `streaming_minutes` and/or
-   * `build_minutes` (at least one; both sent: both are added or neither is); the client
+   * with it (`account.extra.expires_at`). Each call adds `streaming_minutes`, `build_minutes`
+   * and/or `build_minutes_mac` (at least one; more than one sent: all are added or none is,
+   * and Mac build minutes count only for builds on the Mac builders); the client
    * sends an `Idempotency-Key`, the same on every retry, so a retry never adds twice.
    * `period_start` defaults to the current period; pass a `session.cutoff_warning`'s
    * `cutoff.period.start` to extend a session that started in the previous period (build
    * minutes: the previous period while a build created in it is still queued or running, its
    * `minutes` still null). Answers the account, its `extra` being what is left in that
    * period. Set what is left with
-   * `accounts.update(account, { extra: { streaming_minutes, build_minutes } })`.
+   * `accounts.update(account, { extra: { streaming_minutes, build_minutes, build_minutes_mac } })`.
    */
   addExtraMinutes(
     account: string,

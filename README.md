@@ -133,6 +133,8 @@ await vibeview.accounts.update(account.id, {
 Extra build minutes work the same way, beyond `build_minutes_per_month`: send `build_minutes`
 (alone or beside `streaming_minutes`, in which case both are added or neither is), and read what
 is left in `extra.build_minutes`. A build that ran past them counts its minutes over the limit.
+Extra Mac build minutes (`build_minutes_mac`) work the same way for iOS and Apple TV builds
+(coming soon), beyond `build_minutes_mac_per_month`.
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
@@ -150,13 +152,17 @@ await vibeview.accounts.update(account.id, { limits: { build_time_limit_s: 1200 
 ## Register an app
 
 Give an account an app of its own without uploading a binary, so its first build can be made in
-VibeView. `key` is your own id of the app; `platform` is `android` or `androidtv`. One app per
-key and platform: the first registration answers 201 (and sends `app.registered`), a repeat
-answers 200 with the same app, its `name` and `package_name` set to the new values. The package
-can change only while the app has no stored binary (an upload or a build's output), no build in
-progress and no successful production build; otherwise `409 package_name_locked`.
+VibeView. `key` is your own id of the app; `platform` is `android`, `androidtv`, `ios` or
+`tvos`, and `package_name` is the app's package name or, on `ios` and `tvos`, its bundle id
+(letters, digits, `-` and `.`, at most 155 characters). An iPhone app and an Apple TV app of one
+bundle id are two apps, one per platform. One app per key and platform: the first registration
+answers 201 (and sends `app.registered`), a repeat answers 200 with the same app, its `name` and
+`package_name` set to the new values. The package can change only while the app has no stored
+binary (an upload or a build's output), no build in progress and no successful production build;
+otherwise `409 package_name_locked`.
 For an app already in the store, `initial_build_number` raises the app's build-number counter
-so its next automatically numbered build gets at least that number.
+so its next automatically numbered build gets at least that number. Without it numbering starts
+at 1: VibeView does not read the store's build numbers (App Store Connect or Google Play).
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
@@ -366,6 +372,30 @@ const check = await customer.playKeys.check(key.id);
 console.log(key.client_email, check.status);
 ```
 
+Each account can also hold App Store Connect API keys: a team key's `.p8` file with the team's
+issuer id and the key's id (an individual key cannot be used). Apple checks the key before it is
+saved: a key Apple refuses is `422 store_key_invalid`, and when Apple gives no usable answer
+nothing is saved and the upload is `503 store_unavailable` (retried, with the same
+`Idempotency-Key`). Uploads and key checks share the account's 10 store calls a minute
+(`429 rate_limited`, `limit` `store_key_checks`). A check also says what Apple let the key read
+in its team (`capabilities`): a read, never proof that the key may upload or create anything.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const asc = await customer.appStoreKeys.upload({
+  name: 'team',
+  issuer_id: '69a6de7e-1234-47e3-a053-5b8c7c11a4d1',
+  key_id: 'ABC123DEFG',
+  file: await readFile('AuthKey_ABC123DEFG.p8'),
+});
+const report = await customer.appStoreKeys.check(asc.id);
+console.log(report.status, report.capabilities);
+```
+
 ## Signing credentials
 
 Each account can hold its own Android upload keystores, for one of its apps or for every app of
@@ -396,6 +426,51 @@ Generating never replaces a credential: a name the scope already has is
 `keytool -importkeystore -srckeystore <file>.jks -destkeystore <file>.p12 -deststoretype PKCS12`);
 the keystore is opened before it is stored: it must open with its passwords and alias, and its
 certificate must be valid until at least 22 October 2033.
+
+For an iOS or tvOS app, a credential is an Apple distribution certificate with the app's App Store
+profile. Upload the customer's own (`file` is the `.p12` with its private key), or have VibeView
+make one in the customer's Apple team with the account's App Store Connect key (see
+`appStoreKeys`). The app's platform decides the kind. Generating an Apple certificate, and deleting
+one with `revoke_certificate`, need `store_keys:write` as well as `signing:write`: they use the
+account's App Store Connect key.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const certificate = await customer.signingCredentials.upload({
+  name: 'app-store',
+  app: 'Ios7tWc2xL',
+  file: await readFile('distribution.p12'),
+  p12_password: process.env.P12_PASSWORD!,
+  profile: await readFile('App_Store.mobileprovision'),
+});
+const made = await customer.signingCredentials.generate({
+  name: 'app-store',
+  app: 'Tv7tWc2xLp',
+  asc_key: 'team',
+});
+console.log(certificate.expires, made.generated);
+```
+
+An uploaded certificate must open with `p12_password` and be an Apple distribution certificate
+that has not expired; its profile must be an App Store profile of the app's platform, include that
+certificate and be for exactly the app's bundle id. A generate reaches Apple: it registers the
+bundle id if Apple does not know it, reuses the distribution certificate VibeView already made in
+that team for the account (or makes one), and makes a profile. It takes one of the account's 10
+store calls a minute. A team at Apple's limit of distribution certificates is
+`409 apple_certificate_limit`: revoke one in the Apple Developer account, or upload the
+certificate instead. `expires` is the earlier of `certificate_expires` and `profile_expires`.
+Generate reuses the team's certificate only while it ends more than 30 days from now and Apple
+still holds it. A bundle id VibeView registers has no capabilities: enable the ones the app needs
+in the Apple Developer account first, or upload your own profile. A certificate a failed generate
+made is revoked again, so `generate` is safe to retry (the client retries `503 store_unavailable`
+and `409 signing_credential_busy` itself, and waits 60 seconds by default). Deleting a credential
+revokes nothing at Apple unless you ask: `del(id, { revoke_certificate: true })` revokes the
+certificate VibeView generated (never exported, and held by no other credential) before the
+credential is deleted.
 
 ## Build variables
 
@@ -432,7 +507,7 @@ console.log(page.data.map((v) => v.name));
 ## Builds
 
 Start a build of one of the account's own apps from a build template your organization
-shares with you (with `submit`, it is sent to Google Play once it succeeds), read the
+shares with you (with `submit`, it is sent to Google Play or TestFlight once it succeeds), read the
 account's builds, follow a build's log, download what it made and cancel one.
 
 ```ts
@@ -465,8 +540,11 @@ try {
 
 `env` gives values for this build only, for names the revision declares (another name is
 `422 invalid_request`); they are never returned. `submit` needs the `submissions:write` scope
-as well; its refusals (a missing Google Play key, a test partner's track) come before the
-build is queued. A production build needs a keystore of the
+as well; its refusals (a missing store key, a test partner's track) come before the build is
+queued. For an iOS or Apple TV app, `submit` takes the TestFlight shape (`store: 'app_store'`,
+`asc_key`, `beta_groups`, `release_notes`, `uses_non_exempt_encryption`); creating the build never
+asks App Store Connect, so a TestFlight group problem shows up on the submission, not on the
+build create. A production build needs a keystore of the
 account (`409 signing_not_ready`). A revision entry with `distribution: "simulator"` makes an
 app build of the app that sessions can run instead (the build's `app_build` once it succeeds,
 and an `app.uploaded` event); it needs no keystore and takes no `submit`. When no builder that can run it is online the API answers
@@ -505,6 +583,11 @@ console.log(queued.id, queued.source); // { type: 'upload', template: null, revi
 The command runs at the archive's top level; the account's and the app's variables apply,
 and `env` adds values for this build only (any valid name VibeView does not reserve; never
 returned). Signing, minutes, limits, `submit` and the refusals are those of a template build.
+An iOS or Apple TV app builds the same way on the Mac builders: a `production` build makes a
+signed `.ipa` with the app's Apple distribution certificate (`409 signing_not_ready` without a
+usable one), a `simulator` build a simulator `.app` for sessions; `xcode` picks the Xcode
+version (for example `xcode: '26.5'`), and the build counts Mac build minutes. `submit` is for
+Android and Android TV apps only.
 The archive is removed once the build ends; leave `node_modules` and build outputs
 out of it (they are not refused, but they make the upload and the build slower).
 
@@ -546,7 +629,7 @@ starts it (refused, or cancelled while queued), which sends no `build.started`.
 
 ## Store submissions
 
-Send one of the account's builds to Google Play, then follow it.
+Send one of the account's builds to Google Play or TestFlight, then follow it.
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
@@ -571,9 +654,75 @@ console.log(page.data.length);
 account of a test partner submits to `internal` only) and optional `play_key` (the name of the
 account's Google Play key; without it, its only key or the one named `play`),
 `release_status`, `rollout`, `release_notes` and `changes_not_sent_for_review`. It is sent with
-an `Idempotency-Key`, so a retry never uploads twice. `submissions.list` takes `build` and
+an `Idempotency-Key`, so a retry never uploads twice.
+
+An iOS or Apple TV build goes to TestFlight with `store: 'app_store'`:
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const testflight = await customer.submissions.create({
+  build: 'Tq8vY3kLmP',
+  store: 'app_store',
+  asc_key: 'team',
+  beta_groups: ['QA'],
+  release_notes: 'Try the new checkout',
+  uses_non_exempt_encryption: false,
+});
+console.log(testflight.status, testflight.needs_action_reason, testflight.beta_groups);
+```
+
+`asc_key` names the account's App Store Connect key (without it, its only key). `beta_groups`
+are TestFlight group names, looked up in App Store Connect when you call (`422
+beta_group_not_found` for an unknown one); none uploads the build only. An account of a test
+partner sends to internal groups only. A TestFlight submission that waits for the developer
+account has `status` `needs_action` and a `needs_action_reason` (`NEEDS_ACTION_REASONS` lists
+them): `apple_app_not_found` (create the app record in App Store Connect),
+`apple_agreement_required`, `store_key_invalid`, `export_compliance_required` and others. `submissions.list` takes `build` and
 `app`. Read the log again from the answer's `offset` while `status` is `queued` or `running`. A submission sends `submission.succeeded`,
 `submission.failed` or `submission.needs_action` when it reaches an outcome.
+
+### After a TestFlight upload
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const app = 'Hq7tWc2xLp';
+await customer.testflight.setExportCompliance(app, { uses_non_exempt_encryption: false });
+await customer.testflight.setTestInformation(app, {
+  locale: 'en-US',
+  description: 'Try the new checkout',
+  feedback_email: 'qa@example.com',
+});
+await customer.testflight.setReviewContact(app, {
+  first_name: 'Ada',
+  last_name: 'Lovelace',
+  phone: '+37060000000',
+  email: 'ada@example.com',
+});
+const details = await customer.testflight.retrieve(app);
+console.log(details.test_information_complete, details.review_contact_complete, details.groups);
+await customer.submissions.check('sub_4k2m9q7x1d');
+```
+
+When a TestFlight submission waits `needs_action`, fix the cause and call `submissions.check`
+(at most once every 30 seconds per submission; it takes no `Idempotency-Key`: a repeat inside
+that time is `429 rate_limited`, and a repeated `submissions.stop` is `409`). `testflight.setExportCompliance` saves the
+app's answer and lets its waiting submissions go on. `testflight.setReviewContact` takes
+`demo_account_password`, which is sent to Apple and never returned (`demo_account_password_set`
+says whether Apple has one). `testflight.createGroup` makes a group; `submissions.addTestflightGroups`
+sends a finished build to more groups by name, and `submissions.listTestflightGroups` lists them.
+`submissions.stop` cancels a submission whose upload still waits (`status` `cancelled`,
+`submission.cancelled`; the build can be sent again; a file already sent to App Store Connect
+stays there), and past the upload stops following the
+distribution (Apple is told nothing). An account of a test
+partner creates and adds internal groups only. A submission not in a state for a call answers
+`409 submission_state_conflict` with its `status`. Calls that reach App Store Connect count toward
+the account's 10 store calls a minute. Testers are added in App Store Connect.
 
 ## Errors
 
@@ -628,7 +777,9 @@ seconds: when `Retry-After` asks for longer, the call fails at once with that er
 
 Only a call that is safe to repeat is retried:
 
-- reads, deletes, `sessions.keepAlive`, `playKeys.check` and `builds.cancel`;
+- reads, deletes, `sessions.keepAlive`, `playKeys.check`, `appStoreKeys.check`,
+  `builds.cancel`, `testflight.setExportCompliance`, `testflight.setTestInformation` and
+  `testflight.setReviewContact` (each sets the same values again);
 - `accounts.update`: sending the same change again leaves the account as it is and sends no
   second event. If another writer changed the account between two attempts, the retry writes
   this call's values again (the last writer wins). For `extra`, a retry sets what is left again
@@ -637,9 +788,10 @@ Only a call that is safe to repeat is retried:
 - the calls the API takes an `Idempotency-Key` on: `accounts.create`, `accounts.suspend`,
   `accounts.resume`, `accounts.addExtraMinutes`, `accounts.tokens.create`, `webhookEndpoints.recover`,
   `webhookDeliveries.retry`, `apps.register`, `apps.upload`, `apps.uploadBuild`, `sessions.create`, `sessions.start`,
-  `sessions.collab.update`, `playKeys.upload`, `signingCredentials.upload`,
+  `sessions.collab.update`, `playKeys.upload`, `appStoreKeys.upload`, `signingCredentials.upload`,
   `signingCredentials.generate`, `buildVariables.set`, `buildVariables.upload`,
   `builds.createFromTemplate`, `builds.createFromSource`, `submissions.create`,
+  `submissions.addTestflightGroups`, `testflight.createGroup`,
   `appEmbedKeys.create` and `appEmbedKeys.rotateSecret`.
   The client sends a key with each, the same one on every retry, so a retry never acts twice;
   pass `idempotencyKey` to choose it yourself. No other call takes one.
@@ -745,7 +897,10 @@ app with a live embed key cannot be deleted: revoke the key first.
 ```ts
 import { signVisitorToken, VibeView } from '@vibeview/platforms';
 
-const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY, account: 'org_0123456789abcdef' });
+const vibeview = new VibeView({
+  apiKey: process.env.VIBEVIEW_KEY,
+  account: 'org_0123456789abcdef',
+});
 const key = await vibeview.appEmbedKeys.create({
   name: 'Docs demo',
   app: 'Q7mZ2xR4kd',
@@ -816,9 +971,9 @@ Getting the raw body in a framework:
   `request.body` is then a `Buffer`.
 
 Event types are an open set: `EVENT_TYPES` lists the ones this version knows, and a newer
-API may send a `type` it does not, so keep a `default` branch. Some known types were not sent
-yet as of this package version (`EVENT_TYPES[type].sent` is `false`); the API may start
-sending them later, so handle a type by its name, never by its `sent` flag.
+API may send a `type` it does not, so keep a `default` branch. A known type may be listed
+before the API sends it (`EVENT_TYPES[type].sent` is `false`); the API may start sending it
+later, so handle a type by its name, never by its `sent` flag.
 
 ```ts
 import type { Event } from '@vibeview/platforms';

@@ -5,6 +5,112 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.16.0] - 2026-12-03
+
+### Added
+
+- After a TestFlight upload: `submissions.check` (Check again), `submissions.stop` (cancels a
+  submission whose upload still waits, else stops following), `submissions.listTestflightGroups` and `submissions.addTestflightGroups` (more
+  groups for a finished distribution, by name), and the new `testflight` resource for an app:
+  `retrieve` (test information, the Beta App Review contact and the groups),
+  `setTestInformation`, `setReviewContact` (its `demo_account_password` is write-only),
+  `createGroup` and `setExportCompliance`. New types `AppTestflight`, `TestflightTestInformation`,
+  `BetaReviewContact`, `TestflightGroup` (one object wherever a group appears), `AppExportCompliance` and
+  their params. New error codes: `submission_state_conflict`, `beta_group_exists`. A submission's
+  `status` can be `cancelled`, with the new event type `submission.cancelled`.
+- TestFlight submissions: `submissions.create` takes a second shape, `store: 'app_store'`, for a
+  succeeded production iOS or Apple TV build, with `asc_key`, `beta_groups`, `release_notes` and
+  `uses_non_exempt_encryption`; a build's `submit` takes the same shape for an iOS or Apple TV
+  app. `Submission` gains `asc_key`, `beta_groups` (`name`, `internal` (`null` until looked up), `state`),
+  `release_notes`, `export_compliance`, `needs_action_reason` and `build_number`; for the App
+  Store `version_name` is the build's version. A build's `submit` gains `store` and `asc_key`.
+  New error codes: `apple_app_not_found`, `apple_agreement_required`, `beta_group_not_found`.
+  `NEEDS_ACTION_REASONS` and `SUBMISSION_FAILURE_REASONS` list the submission reasons the API
+  documents (open sets), with their types.
+
+- iOS and Apple TV builds of an account: `builds.createFromTemplate` and `builds.createFromSource`
+  build an account's `ios` and `tvos` apps, `production` (a signed `.ipa`, with the app's Apple
+  distribution certificate) or `simulator` (a simulator `.app` that becomes an app build).
+  `BuildCreateFromSourceParams` gains `xcode` (the Xcode version, sent as a form field). Such a
+  build counts Mac build minutes; a contract without Mac builds refuses it at create
+  (`403 capability_disabled`), and one whose partner's contract no longer includes Mac builds is
+  cancelled before it starts with `failure_reason` `capability_disabled`.
+  Automatic build numbers start at 1 unless the app was registered with `initial_build_number`:
+  VibeView does not read the store's build numbers.
+- `APIError.unit`: on a `403 build_minutes_exhausted`, which minutes ran out (`build_minutes` or
+  `build_minutes_mac`), read from the error's new `unit` member.
+
+- Mac build minutes, their own unit beside `build_minutes` (which counts the builds on the Linux
+  builders): `build_minutes_mac_per_month` in an account's `limits` and in the contract's
+  `account_defaults` and `account_maxima`, `build_minutes_mac` in an account's `usage`, a usage
+  list's `current_period` and its `extra` (what is left of the extra Mac build minutes),
+  `caps.concurrent_builds_mac` in the contract, and the optional `build_minutes_mac` member of
+  `accounts.addExtraMinutes` and of `accounts.update`'s `extra`. The usage units
+  `build_minutes_mac` and `build_minutes_mac_over_limit` and the price keys `build_minute_mac`
+  and `build_minute_mac_over_limit` are documented on the usage and contract types. iOS and
+  Apple TV builds of an account count there.
+- `appStoreKeys`: the account's App Store Connect API keys (scopes `store_keys:metadata` and
+  `store_keys:write`, in the account): `list(params?)` (newest first; `limit`,
+  `starting_after`), `upload(params)` (a team key's `.p8` file with `issuer_id` and `key_id`,
+  under `name`, default `team`; an upload under a name the account already has replaces that key
+  and keeps its id; sends an `Idempotency-Key`), `del(key)` and `check(key)`. Apple checks an
+  uploaded key before it is saved: a key Apple refuses is `422 store_key_invalid`. `check`
+  answers `AppStoreKeyCheck`: `status` (the same four words as `playKeys.check`) and, for an
+  accepted key, `capabilities`: what Apple let the key read (`upload` the team's apps,
+  `testflight` its TestFlight groups, `signing` its certificates, and `agreements`), each `ok`,
+  `refused` or `unknown`. Uploads, `appStoreKeys.check` and `playKeys.check` share the account's
+  10 store calls a minute (`429 rate_limited`, `limit` `store_key_checks`); a replayed upload does
+  not count. Type `AppStoreKeyListParams`.
+- `store_unavailable` (`503`) is a known error code: the store gave no usable answer and nothing
+  was saved (an App Store Connect key upload); try again.
+- `signingCredentials` takes Apple distribution certificates for an account's iOS and tvOS apps:
+  `upload(params)` takes `p12_password` and `profile` (the App Store `.mobileprovision`, a `Blob` or
+  bytes) beside the certificate's `.p12` as `file`, and an optional `kind`; `generate(params)` takes
+  `asc_key` (the name of the account's App Store Connect key) and an optional `kind`. The app's
+  platform decides the kind. `SigningCredential` gains `certificate_expires`, `profile_expires` and
+  `expires` (unix seconds) on an `ios_distribution` credential; they are absent from a keystore's.
+  An Apple generate and `del(id, { revoke_certificate: true })` need `store_keys:write` as well as
+  `signing:write`. `generate` waits 60 seconds by default (`timeoutMs`). `del(id, { revoke_certificate: true })`
+  revokes a certificate VibeView generated in the customer's Apple team before deleting it. Types
+  `AndroidKeystoreUploadParams` and `AppleCertificateUploadParams`.
+- `apple_certificate_limit` (`409`) is a known error code: the Apple team already has the most
+  distribution certificates Apple allows.
+- The `credential.expiring` event is sent, for an account's Apple distribution certificate
+  (`ios_distribution`): 30 days and again 7 days before it stops signing (the earlier of the
+  certificate's and the profile's end). Its `data.object` names the credential (`id`, `platform`,
+  `account`, `kind`, `app`), and the new `data.expiry` member carries `expires` (unix seconds),
+  `days_left`, `threshold` (`30` or `7`) and `expiring` (`certificate` or `profile`).
+
+### Changed
+
+- Keys and access tokens holding `submissions:read` or `submissions:write` now also reach an app's
+  TestFlight details, test information, Beta App Review contact, groups and export-compliance
+  answer, and a submission's Check again, Stop and TestFlight groups (reads with
+  `submissions:read`, changes with `submissions:write`); mint narrower credentials if a server
+  should not change these.
+- `track` is `testflight` on an App Store submission and on a build's App Store `submit`; it stays
+  the Google Play track for Google Play. Its type is unchanged.
+- `playKeys.check`'s `message` for an `unreadable` key says to upload the key again under the same
+  name (it named a dashboard page before). The checks' 10 a minute now also count App Store Connect
+  key uploads.
+- The meaning of `store_key_invalid` names App Store Connect keys too (a file that is not a `.p8`
+  key, or a key Apple refused). Its status is unchanged.
+- `apps.register` takes `ios` and `tvos` as well as `android` and `androidtv`: `package_name` is
+  then the app's bundle id (letters, digits, `-` and `.`, at least two parts, at most 155
+  characters). One bundle id on `ios` and on `tvos` is two apps, one per platform.
+- The description of `apps.register`: a production `.ipa` whose bundle id is not exactly the
+  app's (character for character) fails the build `package_mismatch`, as an Android output of
+  another package does. `AppRegisterParams.package_name` no longer carries the Android pattern
+  in the schema: each platform's rule is checked by the API, with the same answer as before on
+  Android.
+- `SigningCredentialUploadParams` is the union of `AndroidKeystoreUploadParams` (`store_password`,
+  `key_password` and `key_alias` required, as before) and `AppleCertificateUploadParams`. The
+  meanings of `signing_credential_invalid` and `signing_credential_busy` name Apple certificates
+  too.
+- `EVENT_TYPES['credential.expiring'].sent` is `true`.
+
 ## [0.15.0] - 2026-12-01
 
 ### Added
@@ -182,7 +288,7 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   organization sets or deletes a variable of a build template on the Partner page. The event
   names the template and the variable, never its value.
 - Registering an app without a binary: `apps.register(key, platform, { package_name, name,
-  initial_build_number? })` gives the account an app of its own, so its first build can be made
+initial_build_number? })` gives the account an app of its own, so its first build can be made
   in VibeView. `key` is your own id of the app; `platform` is `android` or `androidtv`. One app
   per key and platform: the first registration answers 201 and sends `app.registered`, a repeat
   answers 200 with the same app and its new `name` and `package_name`. It takes an
@@ -311,7 +417,7 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   gives an account minutes beyond its `streaming_minutes_per_month` for one period (used once
   the period's monthly minutes are used up, ending with the period; sent with an
   `Idempotency-Key`, so a retry never adds twice). `accounts.update(account, { extra: {
-  streaming_minutes } })` sets what is left. The account carries `extra` (`streaming_minutes`
+streaming_minutes } })` sets what is left. The account carries `extra` (`streaming_minutes`
   left now, `expires_at`). `AccountExtraMinutesParams`.
 - The `extra_not_applicable` error code (409: the account's `streaming_minutes_per_month` is
   `"unlimited"`).
@@ -327,7 +433,6 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - An account's sessions are warned 120 seconds or less before its streaming limit and end at
   it (they were warned after it and ended a minute later). `cutoff.ends_at` is the estimated
   moment the limit is reached at the current rate.
-
 
 ## [0.7.0] - 2026-11-24
 
@@ -347,6 +452,7 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   account's period instead of the calendar month. `streaming_minutes_per_month` and
   `build_minutes_per_month` count per period. Usage records and their default range stay
   per calendar month (UTC).
+
 ## [0.6.0] - 2026-11-24
 
 ### Changed

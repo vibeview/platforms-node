@@ -204,6 +204,27 @@ export const OPERATIONS = {
     // harmless" (the errors page).
     { ...inAccount, harmlessRepeat: true },
   ),
+  list_asc_keys: op('list_asc_keys', 'GET', '/signing-credentials/asc-keys', {
+    ...inAccount,
+    paginated: true,
+  }),
+  add_asc_key: op('add_asc_key', 'POST', '/signing-credentials/asc-keys', {
+    ...inAccount,
+    ...keyed,
+  }),
+  delete_asc_key: op(
+    'delete_asc_key',
+    'DELETE',
+    '/signing-credentials/asc-keys/{public_id}',
+    inAccount,
+  ),
+  test_asc_key: op(
+    'test_asc_key',
+    'POST',
+    '/signing-credentials/asc-keys/{public_id}/test',
+    // As the Google Play check: it changes nothing but the key's last_used_at.
+    { ...inAccount, harmlessRepeat: true },
+  ),
   list_builds: op('list_builds', 'GET', '/builds/', { ...inAccount, paginated: true }),
   get_build: op('get_build', 'GET', '/builds/{public_id}', inAccount),
   create_build_from_template: op('create_build_from_template', 'POST', '/builds/from-template', {
@@ -231,6 +252,56 @@ export const OPERATIONS = {
   create_submission: op('create_submission', 'POST', '/submissions', { ...inAccount, ...keyed }),
   get_submission: op('get_submission', 'GET', '/submissions/{public_id}', inAccount),
   get_submission_log: op('get_submission_log', 'GET', '/submissions/{public_id}/log', inAccount),
+  check_submission: op('check_submission', 'POST', '/submissions/{public_id}/check', inAccount),
+  stop_submission: op('stop_submission', 'POST', '/submissions/{public_id}/stop', inAccount),
+  list_submission_beta_groups: op(
+    'list_submission_beta_groups',
+    'GET',
+    '/submissions/{public_id}/testflight/groups',
+    inAccount,
+  ),
+  add_submission_beta_groups: op(
+    'add_submission_beta_groups',
+    'POST',
+    '/submissions/{public_id}/testflight/groups',
+    {
+      ...inAccount,
+      ...keyed,
+    },
+  ),
+  // The app's TestFlight settings: PUTs the API documents as safe to repeat.
+  set_app_export_compliance: op(
+    'set_app_export_compliance',
+    'PUT',
+    '/apps/{app_id}/export-compliance',
+    {
+      ...inAccount,
+      harmlessRepeat: true,
+    },
+  ),
+  get_app_testflight: op('get_app_testflight', 'GET', '/apps/{app_id}/testflight', inAccount),
+  set_app_beta_test_information: op(
+    'set_app_beta_test_information',
+    'PUT',
+    '/apps/{app_id}/testflight/test-info',
+    {
+      ...inAccount,
+      harmlessRepeat: true,
+    },
+  ),
+  set_app_beta_review_contact: op(
+    'set_app_beta_review_contact',
+    'PUT',
+    '/apps/{app_id}/testflight/review-contact',
+    {
+      ...inAccount,
+      harmlessRepeat: true,
+    },
+  ),
+  create_app_beta_group: op('create_app_beta_group', 'POST', '/apps/{app_id}/testflight/groups', {
+    ...inAccount,
+    ...keyed,
+  }),
   list_signing_credentials: op('list_signing_credentials', 'GET', '/signing-credentials/', {
     ...inAccount,
     paginated: true,

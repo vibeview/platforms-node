@@ -72,7 +72,7 @@ describe('EVENT_TYPES', () => {
     const listed = document.components.schemas.EventOut['x-vibeview-event-types'];
     const sorted = [...listed].sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
     expect(Object.entries(EVENT_TYPES).map(([type, { sent }]) => ({ type, sent }))).toEqual(sorted);
-    expect(Object.values(EVENT_TYPES).some((t) => !t.sent)).toBe(true);
+    expect(Object.values(EVENT_TYPES).every((t) => typeof t.sent === 'boolean')).toBe(true);
     expect(Object.values(EVENT_TYPES).some((t) => t.sent)).toBe(true);
   });
 

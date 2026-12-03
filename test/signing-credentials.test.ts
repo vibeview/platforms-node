@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   VibeViewError,
+  type AndroidKeystoreUploadParams,
+  type AppleCertificateUploadParams,
   type SigningCredential,
   type SigningCredentialUploadParams,
 } from '../src/index';
@@ -8,6 +10,8 @@ import type { components } from '../src/generated/api';
 import { errorBody, fakeApi, ORG, testClient } from './helpers';
 
 const KEYSTORE = new Uint8Array([0xfe, 0xed, 0xfe, 0xed, 0x00, 0x02]);
+const P12 = new Uint8Array([0x30, 0x82, 0x01, 0x00]);
+const PROFILE = new Uint8Array([0x30, 0x80, 0x06, 0x09]);
 
 const credential: SigningCredential = {
   object: 'signing_credential',
@@ -146,10 +150,118 @@ describe('signingCredentials', () => {
     expect(exists.seen).toHaveLength(1);
   });
 
-  it('takes exactly the API form members besides the file and the query parameter', () => {
-    type Form = Omit<components['schemas']['SigningCredentialUpload'], 'file'>;
-    expectTypeOf<
-      Omit<SigningCredentialUploadParams, 'file' | 'confirm_signing_material_loss'>
-    >().toEqualTypeOf<Form>();
+  it('takes exactly the API form members, split by kind, and the query parameter', () => {
+    type Keys = keyof AndroidKeystoreUploadParams | keyof AppleCertificateUploadParams;
+    expectTypeOf<Exclude<Keys, 'confirm_signing_material_loss'>>().toEqualTypeOf<
+      keyof components['schemas']['SigningCredentialUpload']
+    >();
+    // A keystore takes no Apple member, a certificate no keystore member.
+    expectTypeOf<AndroidKeystoreUploadParams['p12_password']>().toEqualTypeOf<undefined>();
+    expectTypeOf<AppleCertificateUploadParams['key_alias']>().toEqualTypeOf<undefined>();
+    expectTypeOf<AndroidKeystoreUploadParams['key_alias']>().toEqualTypeOf<string>();
+    expectTypeOf<AppleCertificateUploadParams['app']>().toEqualTypeOf<string>();
+    expectTypeOf<SigningCredentialUploadParams>().toEqualTypeOf<
+      AndroidKeystoreUploadParams | AppleCertificateUploadParams
+    >();
+  });
+
+  it('uploads an Apple certificate with its password and profile, and no keystore members', async () => {
+    const apple: SigningCredential = {
+      ...credential,
+      platform: 'ios',
+      kind: 'ios_distribution',
+      fingerprint: '9f2c0d',
+      certificate_expires: 1906070400,
+      profile_expires: 1863000000,
+      expires: 1863000000,
+    };
+    const api = await fakeApi([{ status: 201, body: apple }]);
+    const got = await testClient(api, { account: ORG }).client.signingCredentials.upload({
+      name: 'dist',
+      app: 'Ios7tWc2xL',
+      kind: 'ios_distribution',
+      p12_password: 'p12pass99',
+      file: P12,
+      profile: new Blob([PROFILE]),
+    });
+    expect(got.expires).toBe(1863000000);
+    const seen = api.seen[0]!;
+    expect(seen.headers['idempotency-key']).toMatch(/.+/);
+    for (const [name, value] of Object.entries({
+      name: 'dist',
+      app: 'Ios7tWc2xL',
+      kind: 'ios_distribution',
+      p12_password: 'p12pass99',
+    })) {
+      expect(seen.body).toContain(`name="${name}"\r\n\r\n${value}\r\n`);
+    }
+    expect(seen.body).toContain('name="file"; filename="certificate.p12"');
+    expect(seen.body).toContain('name="profile"; filename="profile.mobileprovision"');
+    for (const member of ['store_password', 'key_password', 'key_alias']) {
+      expect(seen.body).not.toContain(`name="${member}"`);
+    }
+  });
+
+  it('deletes with revoke_certificate as a query parameter', async () => {
+    const api = await fakeApi([
+      { status: 200, body: { object: 'signing_credential', id: credential.id, deleted: true } },
+    ]);
+    await testClient(api, { account: ORG }).client.signingCredentials.del(credential.id, {
+      revoke_certificate: true,
+    });
+    expect(api.seen[0]?.url.searchParams.get('revoke_certificate')).toBe('true');
+  });
+
+  it('refuses a profile that is not a Blob or bytes', async () => {
+    const api = await fakeApi([{ status: 201, body: credential }]);
+    const refused = testClient(api, { account: ORG }).client.signingCredentials.upload({
+      name: 'dist',
+      app: 'Ios7tWc2xL',
+      p12_password: 'p12pass99',
+      file: P12,
+      profile: 'text' as never,
+    });
+    await expect(refused).rejects.toThrow(VibeViewError);
+    expect(api.seen).toHaveLength(0);
+  });
+
+  it('generates an Apple certificate with asc_key; retries store_unavailable, never apple_certificate_limit', async () => {
+    const generated = {
+      ...credential,
+      platform: 'tvos',
+      kind: 'ios_distribution',
+      generated: true,
+    };
+    const api = await fakeApi([
+      {
+        status: 503,
+        body: errorBody('store_unavailable', 'No answer'),
+        headers: { 'retry-after': '0' },
+      },
+      { status: 201, body: generated },
+    ]);
+    const { client } = testClient(api, { account: ORG });
+    const got = await client.signingCredentials.generate({
+      name: 'store',
+      app: 'Tv7tWc2xLp',
+      asc_key: 'team',
+    });
+    expect(got.kind).toBe('ios_distribution');
+    expect(JSON.parse(api.seen[0]!.body)).toEqual({
+      name: 'store',
+      app: 'Tv7tWc2xLp',
+      asc_key: 'team',
+    });
+    expect(api.seen[1]?.headers['idempotency-key']).toBe(api.seen[0]?.headers['idempotency-key']);
+
+    const limit = await fakeApi([
+      { status: 409, body: errorBody('apple_certificate_limit', 'Limit') },
+    ]);
+    const refused = testClient(limit, { account: ORG }).client.signingCredentials.generate({
+      name: 'store',
+      app: 'Tv7tWc2xLp',
+    });
+    await expect(refused).rejects.toMatchObject({ code: 'apple_certificate_limit' });
+    expect(limit.seen).toHaveLength(1);
   });
 });
