@@ -28,8 +28,8 @@ Test server code that uses this package in a Node test environment: a browser-li
 
 ## Quickstart
 
-Create a key on the **Partner** page in the dashboard. Only test partners' keys
-(`vvp_test_…`) are accepted today; live partners are coming soon. The key is all the client needs: the
+Create a key on the **Partner** page in the dashboard: a test partner's key starts with
+`vvp_test_…`, a live partner's with `vvp_live_…`. The key is all the client needs: the
 first call that needs your partner id (or `partner.retrieve()`, which the client then reuses)
 asks the API which partner the key belongs to, once, and the client keeps the answer.
 
@@ -44,7 +44,7 @@ asks the API which partner the key belongs to, once, and the client keeps the an
 ```ts
 import { VibeView } from '@vibeview/platforms';
 
-const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }); // vvp_test_…
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }); // vvp_test_… or vvp_live_…
 
 // Which partner and environment this key belongs to.
 const me = await vibeview.partner.retrieve();
@@ -133,8 +133,8 @@ await vibeview.accounts.update(account.id, {
 Extra build minutes work the same way, beyond `build_minutes_per_month`: send `build_minutes`
 (alone or beside `streaming_minutes`, in which case both are added or neither is), and read what
 is left in `extra.build_minutes`. A build that ran past them counts its minutes over the limit.
-Extra Mac build minutes (`build_minutes_mac`) work the same way for iOS and Apple TV builds
-(coming soon), beyond `build_minutes_mac_per_month`.
+Extra Mac build minutes (`build_minutes_mac`) work the same way for iOS and Apple TV builds,
+beyond `build_minutes_mac_per_month`.
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
@@ -152,9 +152,12 @@ await vibeview.accounts.update(account.id, { limits: { build_time_limit_s: 1200 
 ## Register an app
 
 Give an account an app of its own without uploading a binary, so its first build can be made in
-VibeView. `key` is your own id of the app; `platform` is `android`, `androidtv`, `ios` or
-`tvos`, and `package_name` is the app's package name or, on `ios` and `tvos`, its bundle id
-(letters, digits, `-` and `.`, at most 155 characters). An iPhone app and an Apple TV app of one
+VibeView. `key` is your own id of the app; `platform` is `android`, `androidtv`, `ios`, `tvos`,
+`roku`, `tizen` or `webos`, and `package_name` is the app's package name or, on `ios` and `tvos`,
+its bundle id (letters, digits, `-` and `.`, at most 155 characters); on `tizen` (Samsung) and
+`webos` (LG) the app id its package declares, and on `roku` a name you choose for the channel. A
+Roku, Samsung or LG app needs a contract that includes sessions on physical TVs (else
+`403 capability_disabled`). An iPhone app and an Apple TV app of one
 bundle id are two apps, one per platform. One app per key and platform: the first registration
 answers 201 (and sends `app.registered`), a repeat answers 200 with the same app, its `name` and
 `package_name` set to the new values. The package can change only while the app has no stored
@@ -185,8 +188,10 @@ console.log(same?.id, versions.data.length);
 
 ## Upload an app
 
-`apps.upload` stores a runnable build in the account: an Android or Android TV `.apk`, or an iOS
-or Apple TV simulator build (a zipped `.app`), at most 500 MB. The binary decides the app: a new
+`apps.upload` stores a runnable build in the account: an Android or Android TV `.apk`, an iOS or
+Apple TV simulator build (a zipped `.app`), or, when your contract includes sessions on physical
+TVs, a Roku channel `.zip`, a Samsung `.wgt` or an LG `.ipk`; at most
+500 MB. The binary decides the app: a new
 one, or a new build of the account's app of its package, or of the app your `external_app_key`
 names (a registered app gets its first build). `apps.uploadBuild` adds a build to one of the
 account's own apps. Both answer the app build: `201` for a new file, `200` when the same file is
@@ -352,6 +357,18 @@ const session = await customer.sessions.create({
 console.log(session.confined); // false
 ```
 
+## Sessions on physical TVs
+
+When your contract includes sessions on physical TVs (`caps.concurrent_tv_sessions` above 0),
+`devicePools.list` also lists physical Roku, Samsung and LG TVs (`type` `roku`, `tizen` or
+`webos`, `category` `tv`), and `sessions.create` starts one like any other offering, with an app
+of that platform. A TV session always needs an app and always stays in it. Your accounts
+together hold at most `caps.concurrent_tv_sessions` of them at once (else
+`partner_concurrent_tv_sessions_limit`); without TVs in your contract a create throws
+`capability_disabled`. TV apps work by focus: drive them with the agent tools `press_button` and
+`tap_focused_tv`. Samsung TV sessions take no `launch_params`. Roku, Samsung and LG apps cannot
+be embedded.
+
 ## Google Play keys
 
 Each account can hold its own Google Play keys: a service account's JSON key file, which
@@ -472,6 +489,38 @@ revokes nothing at Apple unless you ask: `del(id, { revoke_certificate: true })`
 certificate VibeView generated (never exported, and held by no other credential) before the
 credential is deleted.
 
+For a Samsung TV or Roku app, a credential is uploaded, never generated, and only while your
+contract includes sessions on physical TVs (otherwise `403 capability_disabled`). A Samsung
+certificate is the customer's author and distributor `.p12` files from
+Samsung's Certificate Manager, each with its password; its `expires` is the earlier of `certificate_expires` and
+`distributor_certificate_expires`. A Roku key is the signed package Roku's `genkey` made and its
+password; VibeView checks it on a Roku after the upload (`verification`, an open set:
+`verifying`, then `verified` with the key's Dev ID as `fingerprint`, or `invalid`; `unverified`
+when the check could not finish: check it again with `signingCredentials.check(id)`). Both may be
+for one app or for every app of the account of that platform. An account's Samsung certificate
+also gets `credential.expiring` 30 and 7 days before its `expires`.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const samsung = await customer.signingCredentials.upload({
+  name: 'samsung',
+  file: await readFile('author.p12'),
+  author_password: process.env.AUTHOR_PASSWORD!,
+  distributor: await readFile('distributor.p12'),
+  distributor_password: process.env.DISTRIBUTOR_PASSWORD!,
+});
+const roku = await customer.signingCredentials.upload({
+  name: 'roku',
+  file: await readFile('roku-key.pkg'),
+  password: process.env.ROKU_KEY_PASSWORD!,
+});
+console.log(samsung.expires, roku.verification);
+```
+
 ## Build variables
 
 An account's builds get its build variables as environment variables: values, or files (a
@@ -587,7 +636,10 @@ An iOS or Apple TV app builds the same way on the Mac builders: a `production` b
 signed `.ipa` with the app's Apple distribution certificate (`409 signing_not_ready` without a
 usable one), a `simulator` build a simulator `.app` for sessions; `xcode` picks the Xcode
 version (for example `xcode: '26.5'`), and the build counts Mac build minutes. `submit` is for
-Android and Android TV apps only.
+Android and Android TV apps (Google Play) and iOS and Apple TV apps (TestFlight). With physical
+TVs in your contract, Roku, Samsung and LG apps build the same way: a production build makes a
+Samsung `.wgt` signed with the app's Samsung certificate, an LG `.ipk`, or a Roku `.pkg` signed
+with its Roku key; a simulator build makes a package the account's sessions can run.
 The archive is removed once the build ends; leave `node_modules` and build outputs
 out of it (they are not refused, but they make the upload and the build slower).
 

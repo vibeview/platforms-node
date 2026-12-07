@@ -7,6 +7,68 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-07
+
+### Added
+
+- How many apps an account may hold: `apps` in an account's `limits` (set it with
+  `accounts.create` or `accounts.update`, like the other limits) and in the contract's
+  `account_defaults` and `account_maxima`. A contract that names no app limit gives each account
+  100. Registering or uploading a new app over it is refused with the new error code
+  `app_limit_reached` (403; the error's `max` is the account's limit); a build of an app the
+  account already holds never is.
+- `caps.concurrent_tv_sessions` in the contract: how many of `caps.concurrent_sessions` may be
+  sessions on physical TVs at once, across all your accounts (0: none).
+- Sessions on physical TVs: `device_type` `roku`, `tizen` (Samsung) and `webos` (LG) on
+  `sessions.create`, offered by `devicePools.list` only when your contract includes sessions on
+  physical TVs (else 403 `capability_disabled`, also at `sessions.start` when the contract stopped
+  including them after the create). A session on a physical TV always needs an app. At the
+  contract's cap a create is refused with the new error code `partner_concurrent_tv_sessions_limit`
+  (403). A session waiting for a physical TV your contract no longer includes ends with the new
+  `end_reason` `capability_disabled`. The agent tool `scroll` (LG TVs).
+- Roku, Samsung and LG apps in an account, when your contract includes sessions on physical TVs:
+  `apps.upload` and `apps.uploadBuild` take a Roku channel `.zip`, a Samsung `.wgt` and an LG
+  `.ipk`; `apps.register` takes `platform` `roku`, `tizen` and `webos` (on `tizen` and `webos`,
+  `package_name` is the app id its package declares, and `initial_build_number` is refused; on
+  `roku` it is a name you choose). Without physical TVs in the contract these are refused with
+  `403 capability_disabled`; reading and deleting such an app stay open. Embed keys stay refused
+  for these apps (`422 invalid_request`).
+- The error code `tv_launch_blocked` (403) and the `end_reason` `tv_launch_blocked` are listed but
+  no longer returned: Samsung TV sessions are never paused after an app fails to start.
+- The tool result reason `app_not_in_front`: the session's app is not in front right now. It also
+  appears on phone, tablet and TV simulator or emulator sessions that stay in their app, where the
+  same refusal read `action_failed` before.
+- When your contract includes sessions on physical TVs:
+  `signingCredentials.upload` takes a Samsung certificate (`SamsungCertificateUploadParams`:
+  `file` and `distributor`, the author and distributor `.p12`, with `author_password` and
+  `distributor_password`) and a Roku key (`RokuKeyUploadParams`: `file`, the signed package, with
+  its `password`), each for one Samsung TV or Roku app of the account or for all of them. A
+  `SigningCredential` of kind `tizen_certificate` carries `certificate_expires`,
+  `distributor_certificate_expires` and `expires`; one of kind `roku_key` carries `verification`
+  (an open set). Without physical TVs in the contract they are refused with
+  `403 capability_disabled`.
+- `signingCredentials.check(id)` checks a Roku key again (`unverified` or `invalid`), when your
+  contract includes sessions on physical TVs.
+- `credential.expiring` is also sent for an account's Samsung certificate (`expiring`:
+  `certificate`), when your contract includes sessions on physical TVs.
+- Builds of an account's Roku, Samsung and LG apps with `builds.createFromTemplate` and
+  `builds.createFromSource`, when your contract includes sessions on physical TVs (else 403
+  `capability_disabled`): a production build makes a Samsung `.wgt` signed with the app's Samsung
+  certificate, an LG `.ipk`, or a Roku `.pkg` signed with the app's Roku key; a simulator build
+  makes a package the account's sessions can run.
+- A build's `failure_reason` may be `signing_failed` (when your contract includes sessions on
+  physical TVs): a Roku build whose channel could not be
+  signed with the app's Roku key (a wrong key password, another key than the one checked, or a
+  channel Roku refused; `error_summary` says which).
+
+### Changed
+
+- `launch_params` on a Samsung TV session (`sessions.create`, `sessions.install`,
+  `sessions.launchApp`) are refused with 422 `invalid_request` (`field: launch_params`): Samsung
+  TV apps are opened without launch parameters.
+- Live partners' keys (`vvp_live_…`) and their access tokens are accepted by the API
+  (server-side; no change in this package: any earlier version already sends them).
+
 ## [0.16.0] - 2026-12-03
 
 ### Added

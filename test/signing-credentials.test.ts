@@ -3,6 +3,8 @@ import {
   VibeViewError,
   type AndroidKeystoreUploadParams,
   type AppleCertificateUploadParams,
+  type RokuKeyUploadParams,
+  type SamsungCertificateUploadParams,
   type SigningCredential,
   type SigningCredentialUploadParams,
 } from '../src/index';
@@ -151,7 +153,11 @@ describe('signingCredentials', () => {
   });
 
   it('takes exactly the API form members, split by kind, and the query parameter', () => {
-    type Keys = keyof AndroidKeystoreUploadParams | keyof AppleCertificateUploadParams;
+    type Keys =
+      | keyof AndroidKeystoreUploadParams
+      | keyof AppleCertificateUploadParams
+      | keyof SamsungCertificateUploadParams
+      | keyof RokuKeyUploadParams;
     expectTypeOf<Exclude<Keys, 'confirm_signing_material_loss'>>().toEqualTypeOf<
       keyof components['schemas']['SigningCredentialUpload']
     >();
@@ -160,9 +166,109 @@ describe('signingCredentials', () => {
     expectTypeOf<AppleCertificateUploadParams['key_alias']>().toEqualTypeOf<undefined>();
     expectTypeOf<AndroidKeystoreUploadParams['key_alias']>().toEqualTypeOf<string>();
     expectTypeOf<AppleCertificateUploadParams['app']>().toEqualTypeOf<string>();
-    expectTypeOf<SigningCredentialUploadParams>().toEqualTypeOf<
-      AndroidKeystoreUploadParams | AppleCertificateUploadParams
+    expectTypeOf<SamsungCertificateUploadParams['p12_password']>().toEqualTypeOf<undefined>();
+    expectTypeOf<SamsungCertificateUploadParams['password']>().toEqualTypeOf<undefined>();
+    expectTypeOf<RokuKeyUploadParams['author_password']>().toEqualTypeOf<undefined>();
+    expectTypeOf<RokuKeyUploadParams['password']>().toEqualTypeOf<string>();
+    expectTypeOf<AndroidKeystoreUploadParams['distributor']>().toEqualTypeOf<undefined>();
+    expectTypeOf<SamsungCertificateUploadParams['kind']>().toEqualTypeOf<
+      'tizen_certificate' | undefined
     >();
+    expectTypeOf<RokuKeyUploadParams['kind']>().toEqualTypeOf<'roku_key' | undefined>();
+    expectTypeOf<SigningCredential['verification']>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<SigningCredentialUploadParams>().toEqualTypeOf<
+      | AndroidKeystoreUploadParams
+      | AppleCertificateUploadParams
+      | SamsungCertificateUploadParams
+      | RokuKeyUploadParams
+    >();
+  });
+
+  it("uploads a Samsung certificate with both files and passwords, and no other kind's members", async () => {
+    const samsung: SigningCredential = {
+      ...credential,
+      platform: 'tizen',
+      kind: 'tizen_certificate',
+      app: null,
+      certificate_expires: 2090000000,
+      distributor_certificate_expires: 1800000000,
+      expires: 1800000000,
+    };
+    const api = await fakeApi([{ status: 201, body: samsung }]);
+    const got = await testClient(api, { account: ORG }).client.signingCredentials.upload({
+      name: 'samsung',
+      author_password: 'Zq7w',
+      distributor_password: 'dist-secret',
+      file: P12,
+      distributor: new Blob([P12]),
+    });
+    expect(got.distributor_certificate_expires).toBe(1800000000);
+    const seen = api.seen[0]!;
+    for (const [name, value] of Object.entries({
+      name: 'samsung',
+      author_password: 'Zq7w',
+      distributor_password: 'dist-secret',
+    })) {
+      expect(seen.body).toContain(`name="${name}"\r\n\r\n${value}\r\n`);
+    }
+    expect(seen.body).toContain('name="file"; filename="author.p12"');
+    expect(seen.body).toContain('name="distributor"; filename="distributor.p12"');
+    for (const member of ['store_password', 'key_alias', 'p12_password', 'profile', 'app']) {
+      expect(seen.body).not.toContain(`name="${member}"`);
+    }
+  });
+
+  it('uploads a Roku key with its password and reads its check', async () => {
+    const roku: SigningCredential = {
+      ...credential,
+      platform: 'roku',
+      kind: 'roku_key',
+      fingerprint: null,
+      verification: 'verifying',
+    };
+    const api = await fakeApi([{ status: 201, body: roku }]);
+    const got = await testClient(api, { account: ORG }).client.signingCredentials.upload({
+      name: 'roku',
+      app: 'Hq7tWc2xLp',
+      password: 'GenkeyPw42',
+      file: new Uint8Array([0x52, 0x6f, 0x6b, 0x75]),
+    });
+    expect(got.verification).toBe('verifying');
+    const seen = api.seen[0]!;
+    expect(seen.body).toContain('name="password"\r\n\r\nGenkeyPw42\r\n');
+    expect(seen.body).toContain('name="file"; filename="roku-key.pkg"');
+    expect(seen.body).not.toContain('name="distributor"');
+  });
+
+  it('checks a Roku key again, in the account, retried after a lost answer', async () => {
+    const roku: SigningCredential = {
+      ...credential,
+      platform: 'roku',
+      kind: 'roku_key',
+      verification: 'verifying',
+    };
+    const api = await fakeApi([{ status: 200, body: roku }]);
+    const got = await testClient(api, { account: ORG }).client.signingCredentials.check(
+      credential.id,
+    );
+    expect(got.verification).toBe('verifying');
+    const seen = api.seen[0]!;
+    expect(seen.method).toBe('POST');
+    expect(seen.url.pathname).toMatch(new RegExp(`/signing-credentials/${credential.id}/verify$`));
+    expect(seen.headers['vibeview-account']).toBe(ORG);
+  });
+
+  it('refuses a distributor that is not a Blob or bytes', async () => {
+    const api = await fakeApi([{ status: 201, body: credential }]);
+    const refused = testClient(api, { account: ORG }).client.signingCredentials.upload({
+      name: 'samsung',
+      author_password: 'Zq7w',
+      distributor_password: 'dist-secret',
+      file: P12,
+      distributor: 'text' as never,
+    });
+    await expect(refused).rejects.toThrow(VibeViewError);
+    expect(api.seen).toHaveLength(0);
   });
 
   it('uploads an Apple certificate with its password and profile, and no keystore members', async () => {

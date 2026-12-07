@@ -43,6 +43,10 @@ export const ERROR_CODES = {
     meaning:
       'The app has a cloud build in progress, a store submission of one of its builds that has not finished or not been sent yet, or a live embed key. Wait for the build or submission to finish (or cancel the build), revoke the embed key, then delete the app.',
   },
+  app_limit_reached: {
+    status: 403,
+    meaning: 'The account holds as many apps as its `apps` limit allows, given in `max`.',
+  },
   app_not_found: { status: 404, meaning: 'No app this account can use has that id.' },
   app_not_in_session: {
     status: 409,
@@ -223,6 +227,11 @@ export const ERROR_CODES = {
     status: 403,
     meaning: 'Your accounts together are using as many devices at once as your contract allows.',
   },
+  partner_concurrent_tv_sessions_limit: {
+    status: 403,
+    meaning:
+      'Your accounts together are using as many physical TVs at once as your contract allows.',
+  },
   partner_not_active: {
     status: 409,
     meaning: 'The partner is suspended, terminating or terminated: it cannot do this now.',
@@ -344,6 +353,11 @@ export const ERROR_CODES = {
     status: null,
     meaning:
       "The agent tool is not one this session may run (422), or this session's device cannot run agent tools (409).",
+  },
+  tv_launch_blocked: {
+    status: 403,
+    meaning:
+      'No longer returned: Samsung TV sessions are never paused after an app fails to launch.',
   },
   unauthenticated: {
     status: 401,

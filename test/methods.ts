@@ -151,6 +151,10 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
     'signingCredentials.del',
     (c) => c.signingCredentials.del('sgc_0000000000000000'),
   ],
+  verify_roku_key_again: [
+    'signingCredentials.check',
+    (c) => c.signingCredentials.check('sgc_0000000000000000'),
+  ],
   list_build_env_vars: ['buildVariables.list', (c) => c.buildVariables.list()],
   create_build_env_var: [
     'buildVariables.set',

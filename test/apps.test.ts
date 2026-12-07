@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { App, AppBuild, AppVersion, List } from '../src/index';
-import { VibeViewError } from '../src/index';
-import { fakeApi, ORG, testClient } from './helpers';
+import { APIError, VibeViewError } from '../src/index';
+import { errorBody, fakeApi, ORG, testClient } from './helpers';
 
 // A real `GET /apps/` answer in an account (the API's own test suite writes it).
 const real = JSON.parse(
@@ -53,6 +53,26 @@ describe('apps', () => {
       name: 'Shop 42',
       initial_build_number: 100000042,
     });
+  });
+
+  it('registers a Roku, Samsung or LG app, or reads the contract refusal', async () => {
+    const one = { ...real.body.data[0]!, access: 'own', platform: 'tizen' };
+    const api = await fakeApi([
+      { status: 201, body: one },
+      { status: 403, body: errorBody('capability_disabled', 'not part of your contract') },
+    ]);
+    const { client } = testClient(api, { account: ORG, maxRetries: 0 });
+    const got = await client.apps.register('samsung-1', 'tizen', {
+      package_name: 'AbCdE12345.Player',
+      name: 'Player',
+    });
+    expect(got.platform).toBe('tizen');
+    expect(api.seen[0]?.url.pathname).toBe('/api/v1/apps/by-external-key/samsung-1/tizen');
+    const err = await client.apps
+      .register('roku-1', 'roku', { package_name: 'my-channel', name: 'Channel' })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(APIError);
+    expect((err as APIError).code).toBe('capability_disabled');
   });
 
   it('lists and sets an app build-number counters', async () => {

@@ -56,6 +56,7 @@ describe('every operation of the API has exactly one SDK method', () => {
         'test_play_key',
         'test_asc_key',
         'cancel_build',
+        'verify_roku_key_again',
         'set_app_export_compliance',
         'set_app_beta_test_information',
         'set_app_beta_review_contact',

@@ -229,8 +229,11 @@ export class AppsResource {
   /**
    * Registers an app of the account without uploading a binary (scope `apps:write`), so its
    * first build can be made in VibeView: `key` is your own id of the app, `platform` `android`,
-   * `androidtv`, `ios` or `tvos` (`package_name` is the package name, or on `ios` and `tvos` the
-   * bundle id). One app per key and platform: a repeat is that app with the new `name`
+   * `androidtv`, `ios`, `tvos`, `roku`, `tizen` or `webos` (`package_name` is the package name; on
+   * `ios` and `tvos` the bundle id; on `tizen` and `webos` the app id of the app's package; on
+   * `roku` a name you choose for the channel). A Roku, Samsung (`tizen`) or LG (`webos`) app needs
+   * a contract that includes sessions on physical TVs (else `403 capability_disabled`); on `tizen`
+   * and `webos` there is no `initial_build_number`. One app per key and platform: a repeat is that app with the new `name`
    * and `package_name` (the first registration answers 201, a repeat 200; read
    * `lastResponse.status`). The package can change only while the app has no stored binary (an
    * upload or a build's output), no build in progress and no successful production build;
@@ -257,8 +260,9 @@ export class AppsResource {
    * app the binary names (by `external_app_key` when given, else by its package on its
    * platform). Answers the `AppBuild` (`201`; its `app` is the app's id); the same file
    * already stored answers that app build (`200`; read `lastResponse.status`). Accepted: an
-   * Android or Android TV `.apk`, an iOS or Apple TV simulator build (a zipped `.app`), at
-   * most 500 MB. Sent with an `Idempotency-Key`; `timeoutMs` defaults to 10 minutes here.
+   * Android or Android TV `.apk`, an iOS or Apple TV simulator build (a zipped `.app`), a Roku
+   * channel `.zip`, a Samsung `.wgt` or an LG `.ipk` (these three need a contract that includes
+   * sessions on physical TVs, else `403 capability_disabled`), at most 500 MB. Sent with an `Idempotency-Key`; `timeoutMs` defaults to 10 minutes here.
    */
   upload(params: AppUploadParams, options?: RequestOptions): Promise<APIResponse<AppBuild>> {
     const form = appFileForm(params);
@@ -1020,8 +1024,9 @@ const GENERATE_TIMEOUT_MS = 60 * 1000;
 
 /**
  * The account's signing credentials (scopes `signing:metadata` to list, `signing:write` to
- * upload, generate and delete): Android upload keystores and Apple distribution certificates
- * with their App Store profiles. A file or a password is never returned.
+ * upload, generate and delete): Android upload keystores, Apple distribution certificates
+ * with their App Store profiles, Samsung certificates and Roku keys. A file or a password is
+ * never returned.
  */
 export class SigningCredentialsResource {
   readonly #t: Transport;
@@ -1044,7 +1049,13 @@ export class SigningCredentialsResource {
    * for one of the account's own Android or Android TV apps (`app`) or for every app of the
    * account; or an Apple distribution certificate (`file`, a .p12 with its private key), its
    * `p12_password` and the app's App Store profile (`profile`), for one of the account's iOS or
-   * tvOS apps (`app`, required). The app's platform decides the kind. An upload under a name the
+   * tvOS apps (`app`, required); a Samsung certificate (`file`, the author .p12, with
+   * `author_password`; `distributor`, the distributor .p12, with `distributor_password`); or a
+   * Roku key (`file`, the signed package Roku's genkey made, with its `password`), each for one
+   * of the account's Samsung TV or Roku apps or for all of them. VibeView then checks a Roku key
+   * on a Roku (the credential's `verification`; `check` checks it again). Samsung certificates and Roku
+   * keys need a contract with the Roku, Samsung and LG TVs (`403 capability_disabled`). The
+   * app's platform decides the kind. An upload under a name the
    * scope already has replaces that credential of the same kind (the same id, answered `200`);
    * a new name answers `201`. A refused password or file answers `422
    * signing_credential_invalid` with `field` naming the member.
@@ -1061,6 +1072,11 @@ export class SigningCredentialsResource {
       return Promise.reject(
         new VibeViewError('The profile option must be a Blob or a Uint8Array.'),
       );
+    const distributor = params.distributor === undefined ? undefined : asBlob(params.distributor);
+    if (params.distributor !== undefined && distributor === undefined)
+      return Promise.reject(
+        new VibeViewError('The distributor option must be a Blob or a Uint8Array.'),
+      );
     const form = new FormData();
     form.append('name', params.name);
     for (const member of [
@@ -1070,13 +1086,24 @@ export class SigningCredentialsResource {
       'key_password',
       'key_alias',
       'p12_password',
+      'author_password',
+      'distributor_password',
+      'password',
     ] as const) {
       const value = params[member];
       if (value !== undefined && value !== null) form.append(member, value);
     }
-    const apple = params.p12_password !== undefined && params.p12_password !== null;
-    form.append('file', blob, apple ? 'certificate.p12' : 'upload-keystore.p12');
+    const sent = (value: unknown) => value !== undefined && value !== null;
+    const filename = sent(params.p12_password)
+      ? 'certificate.p12'
+      : sent(params.author_password)
+        ? 'author.p12'
+        : sent(params.password)
+          ? 'roku-key.pkg'
+          : 'upload-keystore.p12';
+    form.append('file', blob, filename);
     if (profile !== undefined) form.append('profile', profile, 'profile.mobileprovision');
+    if (distributor !== undefined) form.append('distributor', distributor, 'distributor.p12');
     const query =
       params.confirm_signing_material_loss === undefined
         ? undefined
@@ -1122,6 +1149,19 @@ export class SigningCredentialsResource {
     return this.#t.request(OPERATIONS.delete_signing_credential, {
       path: { cred_id: credential },
       query: params,
+      options,
+    });
+  }
+
+  /**
+   * Checks one of the account's Roku keys again, on a Roku: the answer has `verification`
+   * `verifying`, which then becomes `verified` or `invalid`. Only an `unverified` or `invalid`
+   * key is checked; a `verifying` or `verified` one is answered as it is and checks nothing, so
+   * repeating it is harmless (a repeat never queues a second check).
+   */
+  check(credential: string, options?: RequestOptions): Promise<APIResponse<SigningCredential>> {
+    return this.#t.request(OPERATIONS.verify_roku_key_again, {
+      path: { cred_id: credential },
       options,
     });
   }

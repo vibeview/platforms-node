@@ -322,6 +322,15 @@ export const OPERATIONS = {
     '/signing-credentials/{cred_id}',
     inAccount,
   ),
+  verify_roku_key_again: op(
+    'verify_roku_key_again',
+    'POST',
+    '/signing-credentials/{cred_id}/verify',
+    {
+      ...inAccount,
+      harmlessRepeat: true,
+    },
+  ),
   list_build_env_vars: op('list_build_env_vars', 'GET', '/build-env/', {
     ...inAccount,
     paginated: true,

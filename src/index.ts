@@ -115,6 +115,8 @@ export type {
   SigningCredentialUploadParams,
   AndroidKeystoreUploadParams,
   AppleCertificateUploadParams,
+  RokuKeyUploadParams,
+  SamsungCertificateUploadParams,
   List,
   PartnerUsageListParams,
   RequestOptions,

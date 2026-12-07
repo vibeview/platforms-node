@@ -244,11 +244,23 @@ export type SigningCredentialDeleted = Schema<'SigningCredentialDeleted'>;
 export type SigningCredentialGenerateParams = Body<'generate_signing_credential'>;
 /** `confirm_signing_material_loss` for an upload over, or a delete of, a credential. */
 export type SigningCredentialChangeParams = Query<'delete_signing_credential'>;
-type SigningCredentialUploadMembers = Omit<Schema<'SigningCredentialUpload'>, 'file' | 'profile'>;
+type SigningCredentialUploadMembers = Omit<
+  Schema<'SigningCredentialUpload'>,
+  'file' | 'profile' | 'distributor'
+>;
+/** The members of the other kinds, absent from a Samsung certificate's or a Roku key's upload. */
+type NoKeystoreOrAppleMembers = {
+  store_password?: never;
+  key_password?: never;
+  key_alias?: never;
+  p12_password?: never;
+  profile?: never;
+};
 type SigningCredentialUploadCommon = {
   /**
-   * The keystore file's content, or the Apple certificate's .p12: a `Blob` (a `File`) or its
-   * bytes. At most 256 KB.
+   * The keystore file's content, the Apple certificate's .p12, the Samsung author
+   * certificate's .p12 (each at most 256 KB) or the Roku key's signed package (at most 64 MB):
+   * a `Blob` (a `File`) or its bytes.
    */
   file: Blob | Uint8Array;
   /** `true` replaces a generated keystore that signed a build and was never exported. */
@@ -257,9 +269,10 @@ type SigningCredentialUploadCommon = {
 /** An Android upload keystore (PKCS#12) and its passwords. */
 export type AndroidKeystoreUploadParams = Omit<
   SigningCredentialUploadMembers,
-  'store_password' | 'key_password' | 'key_alias' | 'p12_password'
+  TvMembers | 'store_password' | 'key_password' | 'key_alias' | 'p12_password'
 > &
-  SigningCredentialUploadCommon & {
+  SigningCredentialUploadCommon &
+  NoTvMembers & {
     store_password: string;
     key_password: string;
     key_alias: string;
@@ -269,9 +282,10 @@ export type AndroidKeystoreUploadParams = Omit<
 /** An Apple distribution certificate (`file`, a .p12), its password and the app's App Store profile. */
 export type AppleCertificateUploadParams = Omit<
   SigningCredentialUploadMembers,
-  'store_password' | 'key_password' | 'key_alias' | 'p12_password' | 'app'
+  TvMembers | 'store_password' | 'key_password' | 'key_alias' | 'p12_password' | 'app'
 > &
-  SigningCredentialUploadCommon & {
+  SigningCredentialUploadCommon &
+  NoTvMembers & {
     /** One of the account's own iOS or tvOS apps. */
     app: string;
     p12_password: string;
@@ -281,14 +295,58 @@ export type AppleCertificateUploadParams = Omit<
     key_password?: never;
     key_alias?: never;
   };
+type TvMembers = 'author_password' | 'distributor_password' | 'password';
+type NoTvMembers = {
+  author_password?: never;
+  distributor?: never;
+  distributor_password?: never;
+  password?: never;
+};
 /**
- * A signing credential and where to store it: an Android keystore's members or an Apple
- * certificate's (each derived from the API's schema, so they cannot drift), the files as
- * bytes, and the query parameter.
+ * A Samsung certificate, as Samsung's Certificate Manager exports it: the author .p12 (`file`)
+ * with `author_password`, the distributor .p12 (`distributor`) with `distributor_password`.
+ * For one of the account's Samsung TV apps (`app`) or, without it, all of them.
+ */
+export type SamsungCertificateUploadParams = Omit<
+  SigningCredentialUploadMembers,
+  TvMembers | 'store_password' | 'key_password' | 'key_alias' | 'p12_password' | 'kind'
+> &
+  SigningCredentialUploadCommon &
+  NoKeystoreOrAppleMembers & {
+    kind?: 'tizen_certificate';
+    author_password: string;
+    /** The distributor certificate's .p12, with its private key and CA. At most 256 KB. */
+    distributor: Blob | Uint8Array;
+    distributor_password: string;
+    password?: never;
+  };
+/**
+ * A Roku signing key: the signed package Roku's genkey made (`file`) and its `password`. For
+ * one of the account's Roku apps (`app`) or, without it, all of them. VibeView checks it on a
+ * Roku after the upload (the credential's `verification`).
+ */
+export type RokuKeyUploadParams = Omit<
+  SigningCredentialUploadMembers,
+  TvMembers | 'store_password' | 'key_password' | 'key_alias' | 'p12_password' | 'kind'
+> &
+  SigningCredentialUploadCommon &
+  NoKeystoreOrAppleMembers & {
+    kind?: 'roku_key';
+    password: string;
+    author_password?: never;
+    distributor?: never;
+    distributor_password?: never;
+  };
+/**
+ * A signing credential and where to store it: an Android keystore's members, an Apple
+ * certificate's, a Samsung certificate's or a Roku key's (each derived from the API's schema,
+ * so they cannot drift), the files as bytes, and the query parameter.
  */
 export type SigningCredentialUploadParams =
   | AndroidKeystoreUploadParams
-  | AppleCertificateUploadParams;
+  | AppleCertificateUploadParams
+  | SamsungCertificateUploadParams
+  | RokuKeyUploadParams;
 
 /** A build of the account. */
 export type Build = Schema<'Build'>;

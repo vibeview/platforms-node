@@ -147,7 +147,7 @@ export interface paths {
     get?: never;
     /**
      * Register an app
-     * @description Registers an app of the account without uploading a binary, so its first build can be made in VibeView: `key` is your own id of the app (1 to 160 letters, digits, `.`, `_`, `:` or `-`, starting with a letter or digit), `platform` `android`, `androidtv`, `ios` or `tvos` (any other is 422 `invalid_request` naming `platform`). An iOS app and an Apple TV app of one bundle id are two apps, one per platform. One app per key and platform: a repeat with the same key and platform is that app (200), with `name` and `package_name` set to the new values; the first registration is 201 and sends `app.registered`. The package can change only while the app has no stored binary (an upload or a build's output), no build in progress and no successful production build; otherwise 409 `package_name_locked`. A build of the account's app (production or simulator) whose package or bundle id is not the app's `package_name` fails, whether the app was registered or uploaded (compared exactly, character for character). `initial_build_number` raises the app's build-number counter so its next automatically numbered build gets at least that number (it never lowers it); without it numbering starts at 1, since VibeView does not read the store's build numbers. An app the account's app rules do not allow is 403 `app_blocked`. While another request changes the app, 503 `busy` (retry after `Retry-After`). Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities. A repeat is the same app, so it is safe to retry; an `Idempotency-Key` is also accepted.
+     * @description Registers an app of the account without uploading a binary, so its first build can be made in VibeView: `key` is your own id of the app (1 to 160 letters, digits, `.`, `_`, `:` or `-`, starting with a letter or digit), `platform` `android`, `androidtv`, `ios`, `roku`, `tizen`, `tvos` or `webos` (any other is 422 `invalid_request` naming `platform`); a Roku (`roku`), Samsung TV (`tizen`) or LG TV (`webos`) app while your contract does not include sessions on physical TVs is 403 `capability_disabled` (`field` `platform`; not kept by an `Idempotency-Key`). An iOS app and an Apple TV app of one bundle id are two apps, one per platform. One app per key and platform: a repeat with the same key and platform is that app (200), with `name` and `package_name` set to the new values; the first registration is 201 and sends `app.registered`. The package can change only while the app has no stored binary (an upload or a build's output), no build in progress and no successful production build; otherwise 409 `package_name_locked`. A build of the account's app (production or simulator) whose package or bundle id is not the app's `package_name` fails, whether the app was registered or uploaded (compared exactly, character for character). `initial_build_number` raises the app's build-number counter so its next automatically numbered build gets at least that number (it never lowers it); without it numbering starts at 1, since VibeView does not read the store's build numbers. An app the account's app rules do not allow is 403 `app_blocked`. A new app that would take the account over its `apps` limit is 403 `app_limit_reached` (`max`: the limit; never for an app already registered with this key and platform, and not kept by an `Idempotency-Key`: deleting an app frees room). While another request changes the app, 503 `busy` (retry after `Retry-After`). Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities. A repeat is the same app, so it is safe to retry; an `Idempotency-Key` is also accepted.
      */
     put: operations['register_app'];
     post?: never;
@@ -168,7 +168,7 @@ export interface paths {
     put?: never;
     /**
      * Upload an app
-     * @description Stores a runnable build in the account: a new app, or a new build of the account's app the binary names (by `external_app_key` when sent, else by its package on its platform among the account's apps without a key; a registered app gets its first build). Answers the app build (201; its `app` is the app's id). The same file already stored for that app answers that app build (200) and sends nothing; a file whose earlier copy expired is stored again under its id (201). With `external_app_key`, a binary of another package than the key's app is 409 `package_mismatch`. A file of another kind (a TV web package, a Roku channel, a device build) is 422 `unsupported_platform`, naming the accepted files; a file of an accepted kind that is not a readable build of it is 422 `invalid_app_file`; a build no device VibeView offers can run is 422 `app_build_not_runnable` (the message says why); over 500 MB is 413 `file_too_large`; an app the account's app rules do not allow is 403 `app_blocked`; no room left in the account's storage is 403 `storage_limit_reached`. While another request changes the app, 503 `busy` (retry after `Retry-After`). The file is never repeated in an error. Sends `app.uploaded` for a new file (not for an identical one). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same file) replays the first answer, a refusal that can change (`storage_limit_reached`, `busy`) is not kept, and another file or member with the same key is 422 `idempotency_key_reused`. Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities.
+     * @description Stores a runnable build in the account: a new app, or a new build of the account's app the binary names (by `external_app_key` when sent, else by its package on its platform among the account's apps without a key; a registered app gets its first build). Answers the app build (201; its `app` is the app's id). The same file already stored for that app answers that app build (200) and sends nothing; a file whose earlier copy expired is stored again under its id (201). With `external_app_key`, a binary of another package than the key's app is 409 `package_mismatch`. A new app that would take the account over its `apps` limit is 403 `app_limit_reached` (`max`: the limit; never for a build of an app the account holds, and not kept by an `Idempotency-Key`). A file of another kind (a Fire TV Vega package, an iOS or Apple TV device build) is 422 `unsupported_platform`, naming the accepted files; a Roku, Samsung TV or LG TV app while your contract does not include sessions on physical TVs is 403 `capability_disabled` (not kept by an `Idempotency-Key`); a file of an accepted kind that is not a readable build of it is 422 `invalid_app_file`; a build no device VibeView offers can run is 422 `app_build_not_runnable` (the message says why); over 500 MB is 413 `file_too_large`; an app the account's app rules do not allow is 403 `app_blocked`; no room left in the account's storage is 403 `storage_limit_reached`. While another request changes the app, 503 `busy` (retry after `Retry-After`). The file is never repeated in an error. Sends `app.uploaded` for a new file (not for an identical one). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same file) replays the first answer, a refusal that can change (`storage_limit_reached`, `busy`) is not kept, and another file or member with the same key is 422 `idempotency_key_reused`. Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities.
      */
     post: operations['upload_app'];
     delete?: never;
@@ -212,7 +212,7 @@ export interface paths {
     put?: never;
     /**
      * Upload a build of an app
-     * @description Stores a new runnable build of one of the account's own apps (201, the app build). An app the account does not own (another account's, or one shared with your partner) is 404 `app_not_found`; a build of another package than the app's is 409 `package_mismatch`. The same file and version already stored answers that app build (200) and sends nothing; a file whose earlier copy expired is stored again under its id (201). A file of another kind (a TV web package, a Roku channel, a device build) is 422 `unsupported_platform`, naming the accepted files; a file of an accepted kind that is not a readable build of it is 422 `invalid_app_file`; a build no device VibeView offers can run is 422 `app_build_not_runnable` (the message says why); over 500 MB is 413 `file_too_large`; an app the account's app rules do not allow is 403 `app_blocked`; no room left in the account's storage is 403 `storage_limit_reached`. While another request changes the app, 503 `busy` (retry after `Retry-After`). The file is never repeated in an error. Sends `app.uploaded` for a new file (not for an identical one). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same file) replays the first answer, a refusal that can change (`storage_limit_reached`, `busy`) is not kept, and another file or member with the same key is 422 `idempotency_key_reused`. Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities.
+     * @description Stores a new runnable build of one of the account's own apps (201, the app build). An app the account does not own (another account's, or one shared with your partner) is 404 `app_not_found`; a build of another package than the app's is 409 `package_mismatch`. The same file and version already stored answers that app build (200) and sends nothing; a file whose earlier copy expired is stored again under its id (201). A file of another kind (a Fire TV Vega package, an iOS or Apple TV device build) is 422 `unsupported_platform`, naming the accepted files; a Roku, Samsung TV or LG TV app while your contract does not include sessions on physical TVs is 403 `capability_disabled` (not kept by an `Idempotency-Key`); a file of an accepted kind that is not a readable build of it is 422 `invalid_app_file`; a build no device VibeView offers can run is 422 `app_build_not_runnable` (the message says why); over 500 MB is 413 `file_too_large`; an app the account's app rules do not allow is 403 `app_blocked`; no room left in the account's storage is 403 `storage_limit_reached`. While another request changes the app, 503 `busy` (retry after `Retry-After`). The file is never repeated in an error. Sends `app.uploaded` for a new file (not for an identical one). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same file) replays the first answer, a refusal that can change (`storage_limit_reached`, `busy`) is not kept, and another file or member with the same key is 422 `idempotency_key_reused`. Allowed by a contract with any of the `sessions`, `embed` or `builds` capabilities.
      */
     post: operations['upload_build'];
     delete?: never;
@@ -440,7 +440,7 @@ export interface paths {
     put?: never;
     /**
      * Build an app from its source
-     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from the project archive sent as `source` (a gzip-compressed tar, the whole request at most 500 MB: 413 `file_too_large` beyond, 422 `invalid_request` (`field` `source`) when it is not gzip-compressed). The build runs `command` at the archive's top level on the app's platform (Android, Android TV, iOS or Apple TV; another is 422 `invalid_request`, `field` `app`) and takes the file at `artifact_path`. An iOS or Apple TV build runs on the Mac builders (`xcode` picks the Xcode version: one not offered, or `xcode` for an Android app, is 422 `invalid_request`, `field` `xcode`), counts the account's Mac build minutes and needs a contract with Mac builds (403 `capability_disabled`, `field` `app`, before the signing, builder and minutes checks). `distribution` decides what it makes: `production` a store file signed with the account's keystore, or for an iOS or Apple TV app with its Apple distribution certificate (the build's `artifact`; 409 `signing_not_ready` without a usable one), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it). The account's and the app's variables apply; `env` (JSON text) adds values for this build only (a reserved or invalid name is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). The account's build minutes of the build's kind left this period must cover it (403 `build_minutes_exhausted`, whose `unit` is `build_minutes` or `build_minutes_mac`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (JSON text; an Android or Android TV app only, otherwise 422 `invalid_request`, `field` `submit`) sends the build to Google Play once it succeeds, as for a template build: `submissions:write` (403 `insufficient_scope`, `field` `submit`), a contract with submissions (403 `capability_disabled`), the `internal` track only for an account of a test partner, and a Google Play key of the account now (404 `store_key_not_found`, 409 `store_key_required`). Each is answered before the build exists. The archive is removed once the build ends. Answers the queued build, 201, its `source` `{"type": "upload"}`. Send an `Idempotency-Key`: a retry with it and the same fields and file replays the first answer and never queues a second build; another body or file with the same key is 422 `idempotency_key_reused`.
+     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from the project archive sent as `source` (a gzip-compressed tar, the whole request at most 500 MB: 413 `file_too_large` beyond, 422 `invalid_request` (`field` `source`) when it is not gzip-compressed). The build runs `command` at the archive's top level on the app's platform (Android, Android TV, iOS, Apple TV, Roku, Samsung TV or LG TV; another is 422 `invalid_request`, `field` `app`) and takes the file at `artifact_path`. An iOS or Apple TV build runs on the Mac builders (`xcode` picks the Xcode version: one not offered, or `xcode` for an Android app, is 422 `invalid_request`, `field` `xcode`), counts the account's Mac build minutes and needs a contract with Mac builds (403 `capability_disabled`, `field` `app`, before the signing, builder and minutes checks). A Roku, Samsung TV or LG TV build needs a contract that includes sessions on physical TVs (`caps.concurrent_tv_sessions` above 0; else 403 `capability_disabled`, `field` `app`, at the same point); `auto_increment` is refused for Samsung and LG (422 `invalid_request`, `field` `auto_increment`: their version is the app's own). `distribution` decides what it makes: `production` a store file signed with the account's keystore, for an iOS or Apple TV app with its Apple distribution certificate, for a Samsung TV app with its Samsung certificate, for a Roku app with its Roku key, on a Roku (503 `build_capacity_offline` while none is available, 429 `queue_full` with 3 of the account's packages or keys waiting), for an LG TV app unsigned (the build's `artifact`; 409 `signing_not_ready` without a usable one), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it). The account's and the app's variables apply; `env` (JSON text) adds values for this build only (a reserved or invalid name is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). The account's build minutes of the build's kind left this period must cover it (403 `build_minutes_exhausted`, whose `unit` is `build_minutes` or `build_minutes_mac`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (JSON text; an Android or Android TV app, or with `store` `app_store` an iOS or Apple TV app; another platform is 422 `invalid_request`, `field` `submit`, the other store's shape `field` `submit.store`) sends the build to Google Play, or to TestFlight, once it succeeds, as for a template build: `submissions:write` (403 `insufficient_scope`, `field` `submit`), a contract with submissions (403 `capability_disabled`), the `internal` track only for an account of a test partner, and a Google Play key of the account now (404 `store_key_not_found`, 409 `store_key_required`), or for TestFlight an App Store Connect key of the account now (404 `store_key_not_found`, `field` `submit.asc_key`, 409 `store_key_required`). Each is answered before the build exists. The archive is removed once the build ends. Answers the queued build, 201, its `source` `{"type": "upload"}`. Send an `Idempotency-Key`: a retry with it and the same fields and file replays the first answer and never queues a second build; another body or file with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_build_from_source'];
     delete?: never;
@@ -460,7 +460,7 @@ export interface paths {
     put?: never;
     /**
      * Build an app from a template
-     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from a revision of a build template shared with your partner (`source`; a template not shared, or deleted, is 404 `template_not_found`, a revision it does not have 404 `template_revision_not_found`). The app's platform picks the revision's platform entry; a revision with none for it is 422 `invalid_request` (`field` `app`). Android, Android TV, iOS and Apple TV apps build; an iOS or Apple TV build runs on the Mac builders, counts the account's Mac build minutes and needs a contract with Mac builds (403 `capability_disabled`, `field` `app`, before the signing, builder and minutes checks). The entry's `distribution` decides what the build makes: `production` a signed store file (the build's `artifact`: an `.aab` or `.apk`, or an `.ipa`), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it), never signed. `env` names only names the revision declares (another is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). A production build needs a usable signing credential for the app: a keystore, or for an iOS or Apple TV app its Apple distribution certificate (409 `signing_not_ready`; the message says what is missing). The account's build minutes of the build's kind left this period must cover it (403 `build_minutes_exhausted`, whose `unit` is `build_minutes` or `build_minutes_mac`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (an Android or Android TV app only; otherwise 422 `invalid_request`, `field` `submit`) sends the build to Google Play once it succeeds: it needs `submissions:write` (403 `insufficient_scope`, `field` `submit`) and a contract with submissions (403 `capability_disabled`); an account of a test partner sends to the `internal` track only (403 `submission_not_allowed_on_test`, `field` `submit.track`); the account's Google Play key must exist now (404 `store_key_not_found`, `field` `submit.play_key`, for a name it has no key of; 409 `store_key_required` for no key, or several and none named `play`). Each is answered before the build exists. Answers the queued build, 201. Send an `Idempotency-Key`: a retry with it replays the first answer and never queues a second build; another body with the same key is 422 `idempotency_key_reused`.
+     * @description Queues a build of one of the account's own apps (`app`; an app shared with your partner, or any other id, is 404 `app_not_found`) from a revision of a build template shared with your partner (`source`; a template not shared, or deleted, is 404 `template_not_found`, a revision it does not have 404 `template_revision_not_found`). The app's platform picks the revision's platform entry; a revision with none for it is 422 `invalid_request` (`field` `app`). Android, Android TV, iOS, Apple TV, Roku, Samsung TV and LG TV apps build; an iOS or Apple TV build runs on the Mac builders, counts the account's Mac build minutes and needs a contract with Mac builds (403 `capability_disabled`, `field` `app`, before the signing, builder and minutes checks); a Roku, Samsung TV or LG TV build needs a contract that includes sessions on physical TVs (`caps.concurrent_tv_sessions` above 0; else 403 `capability_disabled`, `field` `app`, at the same point). The entry's `distribution` decides what the build makes: `production` a signed store file (the build's `artifact`: an `.aab` or `.apk`, an `.ipa`, a Samsung `.wgt`, an LG `.ipk`, or a Roku `.pkg` VibeView signs on a Roku from the channel zip the build made: meanwhile the build is `running` and keeps its place among the account's and your builds at once), `simulator` an app build of the app that sessions can run (the build's `app_build`; `app.uploaded` is sent for it), never signed. `env` names only names the revision declares (another is 422 `invalid_request`, `field` `env.<NAME>`; the error names the name, never a value). A production build needs a usable signing credential for the app: a keystore, for an iOS or Apple TV app its Apple distribution certificate, for a Samsung TV app the account's Samsung certificate, for a Roku app the account's Roku key (409 `signing_not_ready`; the message says what is missing); an LG TV build needs none. A Roku production build also needs a Roku VibeView signs on to be available (503 `build_capacity_offline`, retry after `Retry-After`) and at most 3 Roku packages or keys of the account waiting (429 `queue_full`). The account's build minutes of the build's kind left this period must cover it (403 `build_minutes_exhausted`, whose `unit` is `build_minutes` or `build_minutes_mac`), and its storage must have room (403 `storage_limit_reached`); its variables' files together are at most 25 MB (422 `invalid_request`). When no builder that can take it is online, 503 `build_capacity_offline` (retry after `Retry-After`) or 503 `build_capacity_unavailable`; while cloud builds are switched off, 503 `builds_unavailable`. `submit` (an Android or Android TV app, or with `store` `app_store` an iOS or Apple TV app; another platform is 422 `invalid_request`, `field` `submit`, the other store's shape `field` `submit.store`) sends the build to Google Play, or to TestFlight, once it succeeds: it needs `submissions:write` (403 `insufficient_scope`, `field` `submit`) and a contract with submissions (403 `capability_disabled`); an account of a test partner sends to the `internal` track only (403 `submission_not_allowed_on_test`, `field` `submit.track`); the account's Google Play key must exist now (404 `store_key_not_found`, `field` `submit.play_key`, for a name it has no key of; 409 `store_key_required` for no key, or several and none named `play`); for TestFlight, the account's App Store Connect key must exist now, read from the account's keys (App Store Connect is not asked: 404 `store_key_not_found`, `field` `submit.asc_key`, for a name it has no key of; 409 `store_key_required` for no key, or several and none named). Each is answered before the build exists. Answers the queued build, 201. Send an `Idempotency-Key`: a retry with it replays the first answer and never queues a second build; another body with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_build_from_template'];
     delete?: never;
@@ -1096,16 +1096,18 @@ export interface paths {
      *     - `type_text`: type text into the focused field.
      *     - `clear_text`: clear the focused field.
      *     - `press_button`: press a device button (back, the TV remote's keys; on a session that stays in its app, home, recents, lock and siri leave the app and are refused: `reason` `app_not_in_session`).
-     *     - `open_url`: open a link: on a session that stays in its app, Android sends it as a view intent to the session's app only and iOS opens no link (`reason` `app_not_in_session`); on a session that can leave its app, iOS opens the link as given (a web link in the browser) and Android sends it to the app the session last opened, normally the session's app (it opens there or the tool fails).
+     *     - `open_url`: open a link: on a session that stays in its app, Android sends it as a view intent to the session's app only, and iOS and Roku, Samsung and LG TVs open no link (`reason` `app_not_in_session`); on a session that can leave its app, iOS opens the link as given (a web link in the browser) and Android sends it to the app the session last opened, normally the session's app (it opens there or the tool fails).
      *     - `set_posture`: fold or unfold a foldable device.
      *     - `rotate`: rotate the device.
      *     - `shake`: shake the device.
      *     - `set_location`: set the device's simulated location.
      *     - `set_status_bar`: show a clean status bar or the device's real one.
+     *     - `set_text_size`: set the device's text size (`args.size`: `smallest`, `default` or `largest`, or `args.step` from 1; phones and tablets, not TVs).
      *     - `set_app_language`: run the app in another language (the app restarts).
      *     - `relaunch_app`: close the app and start it again.
      *     - `tap_focused_tv`: select the focused element (TV).
      *     - `focus_element_tv`: move the focus to an element (TV).
+     *     - `scroll`: turn the remote pointer's wheel over an element (`args.ref`) or where the pointer is (`args.direction` up, down, left or right; `args.steps` 1 to 10): LG TVs only, refused on any other device (422 `tool_refused`).
      *
      *     The reading tools (`ui_tree`, `screenshot`, `logs`, `find_element`, `wait`) keep the session held but are not use; every other tool is use. A `screenshot` result is an inline data URL (`data:image/png;base64,...`), never a link. A tool that reached the device answers 200 with `ok` (see the result object for what `ok` false means and where its reason is). A tool outside this list is 422 `tool_refused`; bad `args` 422 `invalid_request` (`type_text` at most 10000 characters, `scroll_until_visible` at most 50 scrolls, `wait` at most 30 seconds; the body at most 64 KB). A session that is not `active` is 409 `session_not_active`, an ended one 409 `session_ended`, one whose app is not in front yet (or is being brought back) 409 `session_not_ready` (every tool, reads included; retry in a few seconds), a device that cannot run agent tools 409 `tool_refused`. A device that gave no answer (it did not reply in time, or nothing reached it) is 503 `device_unreachable` with `Retry-After`: the tool may or may not have acted. One tool runs on a session at a time; when 4 more already wait, a call is 429 `rate_limited` (`limit` `session_tools`, `Retry-After`). Not idempotent (no `Idempotency-Key`: a repeated tap is a second tap); read the session before retrying.
      */
@@ -1231,7 +1233,7 @@ export interface paths {
     put?: never;
     /**
      * Start a session
-     * @description Starts a pending session on a device of its offering. When none is free the session waits: it stays `pending` with `queue` set and starts when a device frees. A waiting session that gets no device within 30 minutes of this call ends: `failed`, with `end_reason` `queue_timeout` (a `session.ended` event is sent). A session already starting, active or waiting is returned as it is; an ended one is 409 `session_ended`. The waiting sessions of one account are capped at the number of devices it may use at once (429 `queue_full`, with `Retry-After`).
+     * @description Starts a pending session on a device of its offering. When none is free the session waits: it stays `pending` with `queue` set and starts when a device frees. A waiting session that gets no device within 30 minutes of this call ends: `failed`, with `end_reason` `queue_timeout` (a `session.ended` event is sent). A session already starting, active or waiting is returned as it is; an ended one is 409 `session_ended`. The waiting sessions of one account are capped at the number of devices it may use at once (429 `queue_full`, with `Retry-After`). A session on a physical TV whose contract no longer includes physical TVs is 403 `capability_disabled` (`field` `device_type`).
      */
     post: operations['start_session'];
     delete?: never;
@@ -1255,7 +1257,7 @@ export interface paths {
     put?: never;
     /**
      * Upload a signing credential
-     * @description Stores a signing credential in the account under `name`: an Android upload keystore and its passwords, for one of the account's own Android or Android TV apps (`app`) or for every app of the account (no `app`); or an Apple distribution certificate (`file`, a .p12 with its private key), its `p12_password` and the app's App Store profile (`profile`), for one of the account's own iOS or tvOS apps (`app`, required). The app's platform decides the kind; a `kind` that does not fit it, or members of the other kind, are 422 `invalid_request`. An upsert by name and scope: uploading under a name the scope already has replaces that credential if it is of the same kind and answers 200 with the same id; a new name answers 201; a name held by another kind of credential is 409 `signing_credential_exists`. A PKCS#12 keystore must open with `store_password` (`key_password` must be the same value), hold exactly one key entry whose alias is `key_alias` (compared ignoring case), declare no key-derivation count above 5,000,000, and hold a certificate valid until at least 2033-10-22 (Google Play's rule). A JKS or JCEKS keystore is refused (`field` `file`): convert it with `keytool -importkeystore -srckeystore <file>.jks -destkeystore <file>.p12 -deststoretype PKCS12`. An Apple .p12 must open with `p12_password`, hold the private key of an Apple distribution certificate that has not expired; the profile must be an App Store profile of the app's platform that has not expired, includes that certificate and is for exactly the app's bundle id (a wildcard profile is refused). A credential that fails these, a password with a line break, a file over 256 KB, or a new name in a scope that already holds 50 credentials is 422 `signing_credential_invalid`, with `field` naming the member at fault (none for a full scope); the files and the passwords are never returned and never repeated in an error. An `app` the account does not own is 404 `app_not_found`; an app of a platform the kind does not sign 422 `invalid_request` (`field` `app`). Replacing a generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). A file that takes more than a few seconds to open (its key derivation is too costly) is 422 `signing_credential_invalid` (`field` `file`); while VibeView is opening other signing files, 503 `busy` (retry after `Retry-After`; nothing is stored). With an `Idempotency-Key`, a repeat of the same upload (the same members and the same files) replays the first answer; anything else with the same key is 422 `idempotency_key_reused`.
+     * @description Stores a signing credential in the account under `name`: an Android upload keystore and its passwords, for one of the account's own Android or Android TV apps (`app`) or for every app of the account (no `app`); or an Apple distribution certificate (`file`, a .p12 with its private key), its `p12_password` and the app's App Store profile (`profile`), for one of the account's own iOS or tvOS apps (`app`, required). The app's platform decides the kind; a `kind` that does not fit it, or members of another kind, are 422 `invalid_request`. An upsert by name and scope: uploading under a name the scope already has replaces that credential if it is of the same kind and answers 200 with the same id; a new name answers 201; a name held by another kind of credential is 409 `signing_credential_exists`. A PKCS#12 keystore must open with `store_password` (`key_password` must be the same value), hold exactly one key entry whose alias is `key_alias` (compared ignoring case), declare no key-derivation count above 5,000,000, and hold a certificate valid until at least 2033-10-22 (Google Play's rule). A JKS or JCEKS keystore is refused (`field` `file`): convert it with `keytool -importkeystore -srckeystore <file>.jks -destkeystore <file>.p12 -deststoretype PKCS12`. An Apple .p12 must open with `p12_password`, hold the private key of an Apple distribution certificate that has not expired; the profile must be an App Store profile of the app's platform that has not expired, includes that certificate and is for exactly the app's bundle id (a wildcard profile is refused). A credential that fails these, a password with a line break, a file over 256 KB, or a new name in a scope that already holds 50 credentials is 422 `signing_credential_invalid`, with `field` naming the member at fault (none for a full scope); the files and the passwords are never returned and never repeated in an error. An `app` the account does not own is 404 `app_not_found`; an app of a platform the kind does not sign 422 `invalid_request` (`field` `app`). Replacing a generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). A file that takes more than a few seconds to open (its key derivation is too costly) is 422 `signing_credential_invalid` (`field` `file`); while VibeView is opening other signing files, 503 `busy` (retry after `Retry-After`; nothing is stored). A Samsung certificate (`tizen_certificate`, for one of the account's Samsung TV apps or, without `app`, all of them): the author .p12 (`file`) and the distributor .p12 (`distributor`), as Samsung's Certificate Manager exports them, each with its password (`author_password`, `distributor_password`; Samsung allows short ones). Each must open with its password, hold its private key (RSA) and exactly the certificate and the CA certificate that issued it, and be valid today; otherwise 422 `signing_credential_invalid` (`field` `file` for the author certificate, `distributor` for the distributor's). A Roku key (`roku_key`, for one of the account's Roku apps or, without `app`, all of them): the signed package Roku's genkey made (`file`, at most 64 MB) and its `password`; a file that is not a signed Roku package is 422 `signing_credential_invalid` (`field` `file`). VibeView then checks the key on a Roku: the credential's `verification` is `verifying`, then `verified` (its `fingerprint` the key's Dev ID) or `invalid`. While VibeView cannot check a key (no Roku available, this partner's accounts already have 10 keys waiting to be checked, or another key check of this partner's accounts is being queued at the same moment), 503 `busy` (retry after `Retry-After`; nothing is stored); while the account already has 3 Roku packages or keys waiting, 429 `queue_full`. Samsung certificates and Roku keys are for the account's Samsung and Roku builds, taken only when your contract includes sessions on physical TVs (`caps.concurrent_tv_sessions` above 0), else 403 `capability_disabled`. With an `Idempotency-Key`, a repeat of the same upload (the same members and the same files) replays the first answer; anything else with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['create_signing_credential'];
     delete?: never;
@@ -1339,7 +1341,7 @@ export interface paths {
     put?: never;
     /**
      * Generate a signing credential
-     * @description VibeView makes a new signing credential and stores it in the account under `name`. For an Android or Android TV app (`app`), or for every app of the account (no `app`): an Android upload keystore (a 2048-bit RSA key, valid for 25 years). For an iOS or tvOS app (`app`, required): an Apple distribution certificate and an App Store profile for the app's bundle id, made in the customer's Apple team with the account's App Store Connect key (`asc_key`, its name; omitted, the account's only key): this needs `store_keys:write` as well as `signing:write` (403 `insufficient_scope` naming it). In that team VibeView registers the bundle id if Apple does not know it, makes one distribution certificate and reuses it for the account's other apps of the team (only while it ends more than 30 days from now and Apple still holds it; otherwise it makes a new one), and makes a profile per credential. It registers the bundle id with no capabilities. VibeView revokes a certificate only when it made it in a generate that did not finish, or when you delete a credential with `revoke_certificate=true`. This reaches Apple, so it takes one of the account's store calls (10 a minute, shared with the store key uploads and checks; over it 429 `rate_limited`, `limit` `store_key_checks`). The answer is the credential's metadata only: the files and passwords are never returned to your server: only a person with the partner admin permission can export them, on the dashboard's Partner page. Generating never replaces a credential: a name the scope already has is 409 `signing_credential_exists`; while another request is creating a credential of that name, 409 `signing_credential_busy` (retry after `Retry-After`). A scope that already holds 50 credentials is 422 `signing_credential_invalid`. An `app` the account does not own is 404 `app_not_found`; an app of a platform the kind does not sign 422 `invalid_request` (`field` `app`). Apple: an `asc_key` the account has no key of is 404 `store_key_not_found` (`field` `asc_key`); no key, or several and none named, 409 `store_key_required`; a key Apple refuses, or whose access does not reach certificates, bundle ids and profiles, 422 `store_key_invalid`; a team that already holds the most distribution certificates Apple allows, 409 `apple_certificate_limit`; a bundle id or profile Apple refuses, 422 `signing_credential_invalid`; no usable answer from Apple, 503 `store_unavailable` (nothing was stored; retry). While another generate of the account is making a certificate in the same Apple team, or a certificate an earlier generate asked for may still appear at Apple, 409 `signing_credential_busy` (retry after `Retry-After`). A certificate a failed generate made is revoked again, by that generate or by the team's next generate, so a retry is always safe. While VibeView is opening other signing files, 503 `busy` (retry after `Retry-After`; nothing is stored). Send an `Idempotency-Key`: a retry with it replays the first answer and never makes a second credential; anything else with the same key is 422 `idempotency_key_reused`.
+     * @description VibeView makes a new signing credential and stores it in the account under `name`. For an Android or Android TV app (`app`), or for every app of the account (no `app`): an Android upload keystore (a 2048-bit RSA key, valid for 25 years). For an iOS or tvOS app (`app`, required): an Apple distribution certificate and an App Store profile for the app's bundle id, made in the customer's Apple team with the account's App Store Connect key (`asc_key`, its name; omitted, the account's only key): this needs `store_keys:write` as well as `signing:write` (403 `insufficient_scope` naming it). In that team VibeView registers the bundle id if Apple does not know it, makes one distribution certificate and reuses it for the account's other apps of the team (only while it ends more than 30 days from now and Apple still holds it; otherwise it makes a new one), and makes a profile per credential. It registers the bundle id with no capabilities. VibeView revokes a certificate only when it made it in a generate that did not finish, or when you delete a credential with `revoke_certificate=true`. This reaches Apple, so it takes one of the account's store calls (10 a minute, shared with the store key uploads and checks; over it 429 `rate_limited`, `limit` `store_key_checks`). The answer is the credential's metadata only: the files and passwords are never returned to your server: only a person with the partner admin permission can export them, on the dashboard's Partner page. Generating never replaces a credential: a name the scope already has is 409 `signing_credential_exists`; while another request is creating a credential of that name, 409 `signing_credential_busy` (retry after `Retry-After`). A scope that already holds 50 credentials is 422 `signing_credential_invalid`. An `app` the account does not own is 404 `app_not_found`; an app of a platform the kind does not sign 422 `invalid_request` (`field` `app`), and so is a Samsung TV or Roku app: their credentials are uploaded, never generated. Apple: an `asc_key` the account has no key of is 404 `store_key_not_found` (`field` `asc_key`); no key, or several and none named, 409 `store_key_required`; a key Apple refuses, or whose access does not reach certificates, bundle ids and profiles, 422 `store_key_invalid`; a team that already holds the most distribution certificates Apple allows, 409 `apple_certificate_limit`; a bundle id or profile Apple refuses, 422 `signing_credential_invalid`; no usable answer from Apple, 503 `store_unavailable` (nothing was stored; retry). While another generate of the account is making a certificate in the same Apple team, or a certificate an earlier generate asked for may still appear at Apple, 409 `signing_credential_busy` (retry after `Retry-After`). A certificate a failed generate made is revoked again, by that generate or by the team's next generate, so a retry is always safe. While VibeView is opening other signing files, 503 `busy` (retry after `Retry-After`; nothing is stored). Send an `Idempotency-Key`: a retry with it replays the first answer and never makes a second credential; anything else with the same key is 422 `idempotency_key_reused`.
      */
     post: operations['generate_signing_credential'];
     delete?: never;
@@ -1427,6 +1429,26 @@ export interface paths {
      * @description Deletes one of the account's signing credentials; a build that would use it signs with the account's other credential for the app, or none. Deleting an Apple certificate revokes nothing at Apple, unless `revoke_certificate=true`: then VibeView first revokes the certificate it generated in the customer's Apple team (one of the account's store calls; a certificate Apple no longer holds is fine), and Apple's team keeps room for a new one. It needs `store_keys:write` as well (403 `insufficient_scope` naming it). With it, before Apple is asked: a queued or running build that may sign with it, 503 `busy`; a credential that is not a certificate VibeView generated, one that was exported (a copy exists outside VibeView: revoke it in the Apple Developer account), or one whose certificate another credential holds, 422 `invalid_request` (`field` `revoke_certificate`); the account's App Store Connect key of that team missing is 409 `store_key_required`, refused 422 `store_key_invalid`; no usable answer from Apple, 503 `store_unavailable` and nothing is deleted. A retried delete that already succeeded answers 404 `signing_credential_not_found`. A generated keystore that signed a build and was never exported is 409 `signing_material_not_exported` (it names the credential) unless `confirm_signing_material_loss=true`: then it is lost for good. While a build that is starting uses the credential, 503 `busy` (retry after `Retry-After`). Any other id, or a credential already deleted, is 404 `signing_credential_not_found`.
      */
     delete: operations['delete_signing_credential'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/signing-credentials/{cred_id}/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check a Roku key again
+     * @description Checks one of the account's Roku keys (`roku_key`) again, on a Roku: the answer is the credential with `verification` `verifying`, then it becomes `verified` or `invalid`. Only a key whose `verification` is `unverified` (its last check could not finish) or `invalid` is checked again; a key being checked now (`verifying`) or already `verified` answers 200 as it is and checks nothing, so a repeat is harmless. Another kind of credential is 422 `invalid_request`. The refusals of a Roku key upload apply first: a contract that does not include sessions on physical TVs 403 `capability_disabled`; while VibeView cannot check a key 503 `busy` (retry after `Retry-After`); with 3 of the account's Roku packages or keys waiting 429 `queue_full`. Of two requests at once for an `unverified` or `invalid` key, one checks it and the other answers the key as it then is (`verifying`); only when the other request queued no check, or the key has moved on again, does it answer 409 `signing_credential_busy`: "This Roku key was just changed by another request; read it again after the Retry-After header." Any other id is 404 `signing_credential_not_found`.
+     */
+    post: operations['verify_roku_key_again'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1691,6 +1713,11 @@ export interface components {
      */
     AccountLimits: {
       /**
+       * Apps
+       * @description How many apps the account may hold, every platform together (registered or uploaded); a new app over it is 403 `app_limit_reached`.
+       */
+      apps: number | 'unlimited';
+      /**
        * Build Minutes Mac Per Month
        * @description Cloud build minutes per period of the account on the Mac builders (iOS and Apple TV builds).
        */
@@ -1839,8 +1866,9 @@ export interface components {
      * @description An app the account can start a session on. ``access``: ``own`` (the account's own
      *     app) or ``shared`` (an app your organization shares with your partner: the account can
      *     list it, read it and pin a session to it, never change it); an open set. ``platform``
-     *     is an open set (`ios`, `android`, `tvos`, `androidtv` today). ``package_name``: the
-     *     app's bundle id or package name, null when not known. ``external_app_key``: the key the
+     *     is an open set (`ios`, `android`, `tvos`, `androidtv`, `roku`, `tizen`, `webos` today).
+     *     ``package_name``: the app's bundle id, package name or TV app id (for a Roku channel, the
+     *     name it was registered or uploaded with), null when not known. ``external_app_key``: the key the
      *     account's own app was registered or uploaded with, null when it has none and for a
      *     shared app. ``registered``: when the account's own app was registered (unix seconds),
      *     null for an app that was never registered and for a shared app. ``created`` is unix
@@ -1972,7 +2000,7 @@ export interface components {
     AppBuildUpload: {
       /**
        * File
-       * @description The build, of the app's platform: `.apk` for Android and Android TV, a simulator build (a zipped `.app`: `.zip`, `.tar.gz` or `.tgz`) for iOS and Apple TV. At most 500 MB.
+       * @description The build, of the app's platform: `.apk` for Android and Android TV, a simulator build (a zipped `.app`: `.zip`, `.tar.gz` or `.tgz`) for iOS and Apple TV, the channel `.zip` for Roku, `.wgt` for Samsung TV and `.ipk` for LG TV. At most 500 MB.
        */
       file: string;
       /**
@@ -2061,7 +2089,7 @@ export interface components {
       activity_name?: string | null;
       /**
        * Launch Params
-       * @description A flat JSON object handed to the app when it is opened.
+       * @description A flat JSON object handed to the app when it is opened. Not accepted for a Samsung TV session: 422 `invalid_request`.
        */
       launch_params?: Record<string, unknown> | null;
       /**
@@ -2108,7 +2136,7 @@ export interface components {
     AppRegister: {
       /**
        * Initial Build Number
-       * @description The build number the app's next automatically numbered build gets at least. Without it, an app's automatically numbered builds start at 1: VibeView does not read the store's build numbers (App Store Connect or Google Play), so for an app already in the store set it above the store's highest build number (version code). Never lowers the counter.
+       * @description The build number the app's next automatically numbered build gets at least. Without it, an app's automatically numbered builds start at 1: VibeView does not read the store's build numbers (App Store Connect or Google Play), so for an app already in the store set it above the store's highest build number (version code). Never lowers the counter. Not taken on `tizen` and `webos`, whose builds are not numbered by VibeView (422 `invalid_request` naming `initial_build_number`).
        */
       initial_build_number?: number | null;
       /**
@@ -2118,7 +2146,7 @@ export interface components {
       name: string;
       /**
        * Package Name
-       * @description The app's package name (Android application id) or bundle id (iOS and tvOS), as its store listing has it. On `android` and `androidtv`: two or more parts separated by `.`, each starting with a letter, of letters, digits and `_`. On `ios` and `tvos`: two or more parts separated by `.`, of letters, digits and `-`, at most 155 characters. Anything else is 422 `invalid_request` naming `package_name`.
+       * @description The app's package name (Android application id), bundle id (iOS and tvOS) or app id (Samsung and LG TV), as its store listing or its package has it. On `android` and `androidtv`: two or more parts separated by `.`, each starting with a letter, of letters, digits and `_`. On `ios` and `tvos`: two or more parts separated by `.`, of letters, digits and `-`, at most 155 characters. On `tizen`: the app id of the `.wgt`'s `config.xml` (`tizen:application` `id`): its 10-character package id of letters and digits, a `.` and a name of at most 52 letters and digits, such as `AbCdE12345.MyApp`. On `webos`: the `id` of the `.ipk`'s `appinfo.json`: at least two lowercase letters, digits, `.` and `-`, starting with a letter or digit, without `..`, never starting with `com.lge`, `com.webos` or `com.palm`. On `roku`: a name you choose for the channel, of letters, digits, `.`, `_` and `-` (a channel has no id of its own until Roku publishes it, so nothing compares it with the channel's files). Anything else is 422 `invalid_request` naming `package_name`.
        */
       package_name: string;
     };
@@ -2373,7 +2401,7 @@ export interface components {
       external_app_key?: string | null;
       /**
        * File
-       * @description The build: an Android or Android TV `.apk`, or an iOS or Apple TV simulator build (a zipped `.app`: `.zip`, `.tar.gz` or `.tgz`). At most 500 MB.
+       * @description The build: an Android or Android TV `.apk`, an iOS or Apple TV simulator build (a zipped `.app`: `.zip`, `.tar.gz` or `.tgz`), a Roku channel (a `.zip` with its `manifest` at the top), a Samsung TV `.wgt` or an LG TV `.ipk`. At most 500 MB.
        */
       file: string;
       /**
@@ -2515,7 +2543,11 @@ export interface components {
      *     `build_minutes_exhausted`, `account_unavailable`, `app_blocked` (the app the build made
      *     is one VibeView does not allow; nothing was stored, its minutes count),
      *     `capability_disabled` (an iOS or Apple TV build cancelled before it started because your
-     *     partner's contract no longer includes Mac builds), `capacity_unavailable`, `internal`
+     *     partner's contract no longer includes Mac builds, or a Roku, Samsung TV or LG TV build
+     *     because it no longer includes those TVs), `capacity_unavailable`, `signing_failed` (a
+     *     Roku build whose channel could not be signed with the app's Roku key: a wrong key password,
+     *     another key than the one checked, or a channel Roku refused; ``error_summary`` says which),
+     *     `internal`
      *     (VibeView's side); treat an unknown one like
      *     `build_error`. ``error_summary``: for a build VibeView stopped for one of those reasons,
      *     one sentence saying why; otherwise the end of the build's output when it failed,
@@ -2611,12 +2643,12 @@ export interface components {
     BuildFromSource: {
       /**
        * App
-       * @description One of the account's own apps (its id). The build's platform is the app's: Android, Android TV, iOS or Apple TV.
+       * @description One of the account's own apps (its id). The build's platform is the app's: Android, Android TV, iOS or Apple TV, or Roku, Samsung TV or LG TV when your contract includes sessions on physical TVs.
        */
       app: string;
       /**
        * Artifact Path
-       * @description Where the command leaves the file, relative to the archive's top level: an `.aab` or `.apk` for `production`, an `.apk` for `simulator`; for an iOS or Apple TV app an `.ipa` for `production`, the simulator `.app` (VibeView zips it) or a zip of it for `simulator`.
+       * @description Where the command leaves the file, relative to the archive's top level: an `.aab` or `.apk` for `production`, an `.apk` for `simulator`; for an iOS or Apple TV app an `.ipa` for `production`, the simulator `.app` (VibeView zips it) or a zip of it for `simulator`; for a Samsung TV or LG TV app the app folder with its `config.xml` or `appinfo.json` at the top (VibeView packages it) or a finished `.wgt` or `.ipk`; for a Roku app the channel `.zip` (for `production`, VibeView signs it into a `.pkg` on a Roku).
        */
       artifact_path: string;
       /**
@@ -2631,7 +2663,7 @@ export interface components {
       command: string;
       /**
        * Distribution
-       * @description `production`: a signed file for a store, the build's `artifact` (signed with the account's keystore, or for an iOS or Apple TV app with the app's Apple distribution certificate). `simulator`: an `.apk` (or a simulator `.app`) that becomes a new build of the app, for sessions; never signed.
+       * @description `production`: a file for a store, the build's `artifact` (signed with the account's keystore, for an iOS or Apple TV app with the app's Apple distribution certificate, for a Samsung TV app with its Samsung certificate, for a Roku app with its Roku key; an LG TV `.ipk` is not signed). `simulator`: an `.apk` (or a simulator `.app`, or for a TV app its package) that becomes a new build of the app, for sessions; never signed.
        * @enum {string}
        */
       distribution: 'production' | 'simulator';
@@ -3029,6 +3061,11 @@ export interface components {
       concurrent_builds_mac: number;
       /** Concurrent Sessions */
       concurrent_sessions: number;
+      /**
+       * Concurrent Tv Sessions
+       * @description The number of sessions on physical TVs your contract allows at once, across all your accounts; 0 when your contract does not include physical TVs.
+       */
+      concurrent_tv_sessions: number;
     };
     /**
      * CollabCredentialCreate
@@ -3228,7 +3265,7 @@ export interface components {
       os_version: string;
       /**
        * Type
-       * @description The platform (`ios`, `android`; an open set). Use it exactly as returned.
+       * @description The platform (`ios`, `android`, `roku`, `tizen` for Samsung TVs, `webos` for LG TVs; an open set). Use it exactly as returned.
        */
       type: string;
     };
@@ -3538,6 +3575,11 @@ export interface components {
     /** Limits */
     Limits: {
       /**
+       * Apps
+       * @description How many apps the account may hold, every platform together (registered or uploaded); a new app over it is 403 `app_limit_reached`.
+       */
+      apps: number | 'unlimited';
+      /**
        * Build Minutes Mac Per Month
        * @description Cloud build minutes per period of the account on the Mac builders (iOS and Apple TV builds).
        */
@@ -3732,6 +3774,13 @@ export interface components {
      *     device's screen pixels as the session's screenshots show them. On a session that stays
      *     in its app (`confined` true), a button or key that leaves the app (HOME, APP_SWITCH,
      *     RECENTS, LOCK, SIDE_BUTTON, SIRI, APPLE_PAY) is refused (409 `app_not_in_session`).
+     *
+     *     TV remotes (`button` or `keycode`, any case): every TV takes DPAD_UP, DPAD_DOWN,
+     *     DPAD_LEFT, DPAD_RIGHT, DPAD_CENTER (also ENTER) and BACK. A Roku also takes, as
+     *     `button`, up, down, left, right, select, ok, back, backspace, play, playpause, rewind,
+     *     forward, replay and info. A Samsung or LG TV also takes OK, SELECT, PLAY, PAUSE,
+     *     PLAYPAUSE, REWIND and FORWARD. The TV's own system keys (Home, Menu, power, volume,
+     *     input, channel, settings) are never sent to it.
      */
     SessionControl: {
       /**
@@ -3751,7 +3800,7 @@ export interface components {
         | 'touch_end';
       /**
        * Button
-       * @description BACK, MENU and so on.
+       * @description BACK, MENU and so on; a TV remote's keys as above.
        */
       button?: string | null;
       /**
@@ -3761,7 +3810,7 @@ export interface components {
       duration?: number | null;
       /**
        * Keycode
-       * @description Android: BACK, MENU, DPAD_UP and so on.
+       * @description Android: BACK, MENU, DPAD_UP and so on; a TV remote's keys as above.
        */
       keycode?: string | null;
       /**
@@ -3828,7 +3877,7 @@ export interface components {
       build?: string | null;
       /**
        * Confined
-       * @description `true` (the default): the session stays in its app. `false`: a session that can leave its app (Home, the app switcher and other apps work, as on a person's device), only when your contract includes it; otherwise 403 `unconfined_sessions_not_allowed`. `app` is required either way.
+       * @description `true` (the default): the session stays in its app. `false`: a session that can leave its app (Home, the app switcher and other apps work, as on a person's device), only when your contract includes it; otherwise 403 `unconfined_sessions_not_allowed`. Never on a physical TV (`roku`, `tizen`, `webos`): 422 `invalid_request`, `field` `confined`. `app` is required either way.
        * @default true
        */
       confined?: boolean;
@@ -3839,10 +3888,10 @@ export interface components {
       device_category: string;
       /**
        * Device Type
-       * @description The device's platform: `ios` or `android`, as `GET /devices/pools` lists it.
+       * @description The device's platform as `GET /devices/pools` lists it: `ios`, `android`, or a physical TV, `roku`, `tizen` (Samsung) or `webos` (LG), offered only when your contract includes sessions on physical TVs (else 403 `capability_disabled`). A session on a physical TV always needs an app and always stays in its app.
        * @enum {string}
        */
-      device_type: 'ios' | 'android';
+      device_type: 'ios' | 'android' | 'roku' | 'tizen' | 'webos';
       /**
        * Labels
        * @description Up to 10 labels of your own for the session, returned on it and in its events. Keys and values are 1 to 64 characters of letters, digits and `. _ : -`; a key given twice keeps its last value. Not for personal data.
@@ -3852,7 +3901,7 @@ export interface components {
       } | null;
       /**
        * Launch Params
-       * @description A flat JSON object handed to the app when it is opened (only with `app`). Not applied when `reuse` returns a session that already exists.
+       * @description A flat JSON object handed to the app when it is opened (only with `app`). Not applied when `reuse` returns a session that already exists. Not accepted for a Samsung TV session (`device_type` `tizen`): 422 `invalid_request`.
        */
       launch_params?: Record<string, unknown> | null;
       /**
@@ -3964,7 +4013,7 @@ export interface components {
       os_version: string | null;
       /**
        * Type
-       * @description The platform (`ios`, `android`; an open set). Use it exactly as returned.
+       * @description The platform (`ios`, `android`, `roku`, `tizen` for Samsung TVs, `webos` for LG TVs; an open set). Use it exactly as returned.
        */
       type: string;
     };
@@ -3982,7 +4031,7 @@ export interface components {
       build: string;
       /**
        * Launch Params
-       * @description A flat JSON object handed to the app when it is opened after the install.
+       * @description A flat JSON object handed to the app when it is opened after the install. Not accepted for a Samsung TV session: 422 `invalid_request`.
        */
       launch_params?: Record<string, unknown> | null;
     };
@@ -4168,9 +4217,10 @@ export interface components {
      * @description A signing credential of the account: the key VibeView signs the account's production
      *     builds with. ``id`` is `sgc_` and 16 hex characters. ``app`` is the app it signs (an
      *     app id of the account), or null for every app of the account that has no credential
-     *     of its own. ``platform``: `android` (an Android upload keystore, also used for Android
-     *     TV builds), `ios` or `tvos` (an Apple distribution certificate with the app's App Store
-     *     profile; an open set). ``kind``: `android_keystore` or `ios_distribution` (an open set).
+     *     of its own. ``platform`` (an open set): `android` (an Android upload keystore, also used
+     *     for Android TV builds), `ios` or `tvos` (an Apple distribution certificate with the app's
+     *     App Store profile), `tizen` (a Samsung certificate) or `roku` (a Roku key). ``kind`` (an
+     *     open set): `android_keystore`, `ios_distribution`, `tizen_certificate` or `roku_key`.
      *     ``fingerprint``: for a keystore the SHA-256 of its certificate as `cert-sha256:<hex>`
      *     (what `keytool -list -v` prints), or of the file as `file-sha256:<hex>` when VibeView
      *     cannot open the keystore (an older JKS keystore); for an Apple certificate its SHA-1 as
@@ -4186,6 +4236,18 @@ export interface components {
      *     certificate ends), ``profile_expires`` (when the profile ends; null when VibeView could
      *     not read it) and ``expires`` (the earlier of the two: when the credential stops
      *     signing), all unix seconds. They are absent from every other kind.
+     *
+     *     A `tizen_certificate` (a Samsung certificate, platform `tizen`) carries
+     *     ``certificate_expires`` (when the author certificate or its CA ends, the earlier),
+     *     ``distributor_certificate_expires`` (the same for the distributor certificate) and
+     *     ``expires`` (the earlier of the two: when it stops signing), unix seconds; its
+     *     ``fingerprint`` is the author certificate's SHA-256 as `cert-sha256:<hex>`. A `roku_key`
+     *     (platform `roku`) carries ``verification`` (an open set): `verifying` while VibeView checks
+     *     it on a Roku, `verified` once it signed with it (``fingerprint`` is then the key's Dev
+     *     ID), `invalid` when Roku refused it (a wrong password: upload it again), `unverified` when
+     *     the check could not finish (a build still signs with it; check it again with
+     *     `POST /signing-credentials/{id}/verify`); treat an unknown value like `unverified`. Each
+     *     kind's members are absent from every other kind.
      */
     SigningCredential: {
       /** App */
@@ -4198,8 +4260,13 @@ export interface components {
       /** Created */
       created: number;
       /**
+       * Distributor Certificate Expires
+       * @description `tizen_certificate` only: when the distributor certificate (or its CA, the earlier) ends, unix seconds.
+       */
+      distributor_certificate_expires?: number | null;
+      /**
        * Expires
-       * @description `ios_distribution` only: the earlier of `certificate_expires` and `profile_expires`, unix seconds: when the credential stops signing.
+       * @description `ios_distribution` and `tizen_certificate` only: the earlier of the credential's dates, unix seconds: when it stops signing.
        */
       expires?: number | null;
       /** Exported */
@@ -4230,7 +4297,17 @@ export interface components {
        * @description `ios_distribution` only: when the profile ends, unix seconds; null when it could not be read.
        */
       profile_expires?: number | null;
+      /**
+       * Verification
+       * @description `roku_key` only (an open set): VibeView's check of the key on a Roku: `verifying`, `verified`, `invalid` or `unverified`; treat an unknown one like `unverified`.
+       */
+      verification?: string | null;
     };
+    /**
+     * SigningCredentialCheckRequest
+     * @description Checking a Roku key again takes no member.
+     */
+    SigningCredentialCheckRequest: Record<string, unknown>;
     /** SigningCredentialDeleted */
     SigningCredentialDeleted: {
       /**
@@ -4297,23 +4374,42 @@ export interface components {
     /**
      * SigningCredentialUpload
      * @description A signing credential, sent as `multipart/form-data`: an Android upload keystore in
-     *     PKCS#12 format and its passwords (`store_password`, `key_password`, `key_alias`), or an
+     *     PKCS#12 format and its passwords (`store_password`, `key_password`, `key_alias`), an
      *     Apple distribution certificate (`file`, a .p12), its `p12_password` and the app's App Store
-     *     profile (`profile`). ``name`` names the credential in its scope: ``app`` or, for a
-     *     keystore without it, the whole account. The app's platform decides the kind: an Android
-     *     or Android TV app takes a keystore, an iOS or tvOS app (required for Apple) a
-     *     certificate. Uploading under a name the scope already has replaces that credential of the
-     *     same kind (the same id).
+     *     profile (`profile`), a Samsung certificate (`file`, the author .p12, with
+     *     `author_password`; `distributor`, the distributor .p12, with `distributor_password`), or a
+     *     Roku signing key (`file`, the signed package Roku's genkey made, with its `password`).
+     *     ``name`` names the credential in its scope: ``app`` or, for a keystore, a Samsung
+     *     certificate or a Roku key without it, the whole account. The app's platform decides the
+     *     kind: an Android or Android TV app takes a keystore, an iOS or tvOS app (required for
+     *     Apple) a certificate, a Samsung TV app a Samsung certificate, a Roku app a Roku key.
+     *     Uploading under a name the scope already has replaces that credential of the same kind
+     *     (the same id).
      */
     SigningCredentialUpload: {
       /**
        * App
-       * @description An app id of the account's own app: Android or Android TV for a keystore (omit it for every app of the account), iOS or tvOS for an Apple certificate (required).
+       * @description An app id of the account's own app: Android or Android TV for a keystore, Samsung TV for a Samsung certificate, Roku for a Roku key (omit it for every app of the account of that platform), iOS or tvOS for an Apple certificate (required).
        */
       app?: string | null;
       /**
+       * Author Password
+       * @description Samsung certificate (required): the password of the author .p12 (`file`), as Samsung's Certificate Manager set it; no line break.
+       */
+      author_password?: string | null;
+      /**
+       * Distributor
+       * @description Samsung certificate (required): the distributor certificate's .p12 with its private key and its CA certificate, at most 256 KB.
+       */
+      distributor?: string | null;
+      /**
+       * Distributor Password
+       * @description Samsung certificate (required): the password of the distributor .p12; no line break.
+       */
+      distributor_password?: string | null;
+      /**
        * File
-       * @description The keystore file, PKCS#12 (not JKS or JCEKS), or the Apple certificate's .p12 with its private key; at most 256 KB.
+       * @description The keystore file, PKCS#12 (not JKS or JCEKS), the Apple certificate's .p12 with its private key, or the Samsung author certificate's .p12 with its private key and its CA certificate (each at most 256 KB); or the Roku key: the signed package (.pkg) Roku's genkey made, at most 64 MB.
        */
       file: string;
       /**
@@ -4328,9 +4424,9 @@ export interface components {
       key_password?: string | null;
       /**
        * Kind
-       * @description Optional: `android_keystore` or `ios_distribution`. It must fit the app's platform, which decides it when omitted.
+       * @description Optional: `android_keystore`, `ios_distribution`, `tizen_certificate` or `roku_key`. It must fit the app's platform, which decides it when omitted (without `app`, the members sent decide it; with none, a keystore).
        */
-      kind?: ('android_keystore' | 'ios_distribution') | null;
+      kind?: ('android_keystore' | 'ios_distribution' | 'tizen_certificate' | 'roku_key') | null;
       /**
        * Name
        * @description 1 to 256 characters.
@@ -4341,6 +4437,11 @@ export interface components {
        * @description Apple certificate (required): the password of the .p12. At least 8 characters, no line break.
        */
       p12_password?: string | null;
+      /**
+       * Password
+       * @description Roku key (required): the password Roku's genkey printed with the key; no line break.
+       */
+      password?: string | null;
       /**
        * Profile
        * @description Apple certificate (required): the app's App Store provisioning profile (.mobileprovision), at most 256 KB.
@@ -4931,8 +5032,10 @@ export interface components {
      *     be answered), ``no_app_launched`` (no app is in the foreground), ``link_not_opened``
      *     (the app did not open the link), ``app_not_in_session`` (the session stays in its app:
      *     the tool would open another app or leave it, such as ``press_button`` home, or a link on
-     *     iOS), ``action_failed`` (any other refusal). Its sentence is in the result's
-     *     text.
+     *     iOS), ``app_not_in_front`` (the session's app is not in front on the device right now:
+     *     input resumes once it is back; on a session that stays in its app, phones and tablets
+     *     included, this refusal read ``action_failed`` before), ``action_failed`` (any other
+     *     refusal). Its sentence is in the result's text.
      */
     ToolResultOut: {
       idle_warning: components['schemas']['ToolIdleWarning'] | null;
@@ -5626,7 +5729,7 @@ export interface operations {
          * @description The app's platform.
          * @example android
          */
-        platform: 'android' | 'androidtv' | 'ios' | 'tvos';
+        platform: 'android' | 'androidtv' | 'ios' | 'roku' | 'tizen' | 'tvos' | 'webos';
       };
       cookie?: never;
     };
@@ -8296,6 +8399,45 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SigningCredentialDeleted'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  verify_roku_key_again: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example sgc_0000000000000000 */
+        cred_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['SigningCredentialCheckRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SigningCredential'];
         };
       };
       /** @description Error */
