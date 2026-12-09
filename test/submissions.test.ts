@@ -19,12 +19,26 @@ const submission: Submission = {
   asc_key: null,
   beta_groups: null,
   release_notes: null,
+  release_notes_by_locale: null,
+  release_notes_not_added: null,
   export_compliance: null,
   needs_action_reason: null,
   build_number: null,
+  store_status: {
+    state: 'available',
+    store_value: 'RELEASE_LIFECYCLE_STATE_PUBLISHED',
+    track: 'internal',
+    release_status: 'completed',
+    rollout: null,
+    changed: 1764072400,
+    checked: 1764072400,
+    following: true,
+  },
   created: 1764072000,
   finished: 1764072190,
   livemode: false,
+  amazon_key: null,
+  amazon_app_id: null,
 };
 
 describe('submissions', () => {
@@ -35,15 +49,18 @@ describe('submissions', () => {
     const page = await testClient(api, { account: ORG }).client.submissions.list({
       build: 'Rb4kT9wQxZ',
       app: 'Hq7tWc2xLp',
+      store_state: 'available',
       limit: 5,
     });
     expect(page.data[0]?.id).toBe(submission.id);
+    expect(page.data[0]?.store_status?.state).toBe('available');
     const seen = api.seen[0]!;
     expect(seen.method).toBe('GET');
     expect(seen.url.pathname).toBe('/api/v1/submissions');
     expect(Object.fromEntries(seen.url.searchParams)).toEqual({
       build: 'Rb4kT9wQxZ',
       app: 'Hq7tWc2xLp',
+      store_state: 'available',
       limit: '5',
     });
     expect(seen.headers['vibeview-account']).toBe(ORG);
@@ -138,6 +155,79 @@ describe('submissions', () => {
       uses_non_exempt_encryption: false,
     });
     expect(api.seen[0]!.headers['idempotency-key']).toMatch(/.+/);
+  });
+
+  it('sends notes in other languages beside the default one', async () => {
+    const notes = { 'de-DE': 'Fehlerbehebungen', 'fr-FR': 'Corrections' };
+    const queued: Submission = {
+      ...submission,
+      status: 'queued',
+      state: 'uploading',
+      release_notes: 'Bug fixes',
+      release_notes_by_locale: notes,
+      finished: null,
+    };
+    const api = await fakeApi([{ status: 201, body: queued }]);
+    const out = await testClient(api, { account: ORG }).client.submissions.create({
+      build: 'Rb4kT9wQxZ',
+      track: 'internal',
+      release_notes: 'Bug fixes',
+      release_notes_by_locale: notes,
+    });
+    expect(out.release_notes_by_locale).toEqual(notes);
+    expect(JSON.parse(api.seen[0]!.body)).toEqual({
+      build: 'Rb4kT9wQxZ',
+      track: 'internal',
+      release_notes: 'Bug fixes',
+      release_notes_by_locale: notes,
+    });
+  });
+
+  it('sends an Android .apk to the Amazon Appstore with the Amazon shape', async () => {
+    const amazon: Submission = {
+      ...submission,
+      store: 'amazon',
+      track: 'amazon',
+      play_key: null,
+      status: 'queued',
+      state: 'uploading',
+      version_code: null,
+      version_name: null,
+      release_notes: 'Faster search',
+      finished: null,
+      amazon_key: 'fire',
+      amazon_app_id: 'amzn1.devportal.mobileapp.0123456789abcdef0123456789abcdef',
+    };
+    const api = await fakeApi([{ status: 201, body: amazon }]);
+    const out = await testClient(api, { account: ORG }).client.submissions.create({
+      build: 'Rb4kT9wQxZ',
+      store: 'amazon',
+      amazon_key: 'fire',
+      amazon_app_id: 'amzn1.devportal.mobileapp.0123456789abcdef0123456789abcdef',
+      release_notes: 'Faster search',
+    });
+    expect(out.store).toBe('amazon');
+    expect(out.amazon_key).toBe('fire');
+    expect(JSON.parse(api.seen[0]!.body)).toEqual({
+      build: 'Rb4kT9wQxZ',
+      store: 'amazon',
+      amazon_key: 'fire',
+      amazon_app_id: 'amzn1.devportal.mobileapp.0123456789abcdef0123456789abcdef',
+      release_notes: 'Faster search',
+    });
+    expect(api.seen[0]!.headers['idempotency-key']).toMatch(/.+/);
+  });
+
+  it('lists the Amazon failure reasons', async () => {
+    const { SUBMISSION_FAILURE_REASONS } = await import('../src/index');
+    for (const reason of [
+      'amazon_app_not_found',
+      'amazon_edit_in_progress',
+      'amazon_binary_unsupported',
+      'amazon_review_in_progress',
+    ]) {
+      expect(SUBMISSION_FAILURE_REASONS).toContain(reason);
+    }
   });
 
   it('surfaces beta_group_not_found as a known code', async () => {

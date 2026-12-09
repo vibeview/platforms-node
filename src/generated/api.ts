@@ -498,7 +498,7 @@ export interface paths {
     };
     /**
      * Download a build's artifact
-     * @description The file a successful production build made, as `application/octet-stream`, named by `Content-Disposition`. A build still queued or running is 409 `build_not_finished` (ask again once it has ended); a build that ended without a file to download (it did not succeed, it made none, as a simulator build, or its file expired or was deleted) is 410 `artifact_unavailable`. Any other id is 404 `build_not_found`.
+     * @description The file a successful production build made, as `application/octet-stream`, named by `Content-Disposition`. This is the address the build's `artifact.download_url` names, in a read and in its `build.succeeded` event; it holds no signature and does not expire. A build still queued or running is 409 `build_not_finished` (ask again once it has ended); a build that ended without a file to download (it did not succeed, it made none, as a simulator build, or its file expired or was deleted) is 410 `artifact_unavailable`. Any other id is 404 `build_not_found`.
      */
     get: operations['get_build_artifact'];
     put?: never;
@@ -860,6 +860,30 @@ export interface paths {
     get: operations['list_shares'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/partners/{ptn}/templates/{tpl}/revisions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publish Template Revision
+     * @description Publish a revision: ``manifest`` (JSON text) and ``source`` (a gzip tar of at most
+     *     500 MB), as multipart form fields. 201 with the new revision; 200 with the existing
+     *     one when this manifest and archive were already published (a person or a live partner's key
+     *     repeating a test key's revision makes it available to live accounts). A partner key needs the
+     *     ``templates:publish`` scope (a key limited to allowed IP ranges).
+     */
+    post: operations['publish_template_revision'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1266,6 +1290,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/signing-credentials/amazon-keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the account's Amazon Appstore keys
+     * @description The account's Amazon Appstore keys, newest first: never the client secret. `limit` 1 to 100 (default 10); `starting_after` a store key id from the previous page (another id is 404 `store_key_not_found`).
+     */
+    get: operations['list_amazon_keys'];
+    put?: never;
+    /**
+     * Upload an Amazon Appstore key
+     * @description Stores an Amazon security profile's client ID and client secret in the account, under `name` (default `amazon`), after checking them with Amazon (one sign-in to Login with Amazon for the App Submission API): nothing is saved unless Amazon accepts them. An upsert by name: uploading under a name the account already has replaces that key and answers 200 with the same id (a key rotation); a new name answers 201. A missing, empty or over-long member is 422 `invalid_request` naming it. Credentials Amazon refuses (a wrong client ID or secret, or a security profile not attached to the App Submission API) are 422 `store_key_invalid`. When Amazon gives no usable answer the key is not saved: 503 `store_unavailable`, try again. The client secret is never returned and never repeated in an error. With an `Idempotency-Key`, a repeat of the same upload (the same body) replays the first answer without asking Amazon again; another body with the same key is 422 `idempotency_key_reused`; a 503 frees the key, so the retry runs. Each upload that reaches Amazon counts with the key checks: an account may make at most 10 such store calls a minute, the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`); a replay and an upload refused before Amazon is asked do not count.
+     */
+    post: operations['add_amazon_key'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/signing-credentials/amazon-keys/{public_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete an Amazon Appstore key
+     * @description Deletes one of the account's Amazon Appstore keys. Any other id, or a key already deleted, is 404 `store_key_not_found`.
+     */
+    delete: operations['delete_amazon_key'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/signing-credentials/amazon-keys/{public_id}/test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check an Amazon Appstore key
+     * @description Signs in to Login with Amazon with the key for the App Submission API, now, and says what Amazon answered (`status`). Whether the key may update a given app is checked when you submit. Changes nothing but the key's `last_used_at` when Amazon accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect and Amazon key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
+     */
+    post: operations['test_amazon_key'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/signing-credentials/asc-keys': {
     parameters: {
       query?: never;
@@ -1321,7 +1409,7 @@ export interface paths {
     put?: never;
     /**
      * Check an App Store Connect key
-     * @description Uses the key with Apple, now, and says what Apple answered (`status`) and, for an accepted key, what Apple let it read in its team (`capabilities`: `upload` (the team's apps), `testflight` (its TestFlight groups), `signing` (its certificates), `agreements`, each `ok`, `refused` or `unknown`). A read is not a write: creating groups, Beta App Review and creating certificates need an App Manager or Admin key. Changes nothing but the key's `last_used_at` when Apple accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
+     * @description Uses the key with Apple, now, and says what Apple answered (`status`) and, for an accepted key, what Apple let it read in its team (`capabilities`: `upload` (the team's apps), `testflight` (its TestFlight groups), `signing` (its certificates), `agreements`, each `ok`, `refused` or `unknown`). A read is not a write: creating groups, Beta App Review and creating certificates need an App Manager or Admin key. Changes nothing but the key's `last_used_at` when Apple accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect and Amazon key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
      */
     post: operations['test_asc_key'];
     delete?: never;
@@ -1405,7 +1493,7 @@ export interface paths {
     put?: never;
     /**
      * Check a Google Play key
-     * @description Signs in to Google Play with the key, now, and says what Google answered (`status`). Changes nothing but the key's `last_used_at` when Google accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
+     * @description Signs in to Google Play with the key, now, and says what Google answered (`status`). Changes nothing but the key's `last_used_at` when Google accepts it, so it is safe to repeat (no `Idempotency-Key`). An account may make at most 10 store calls a minute (key checks of every store and App Store Connect and Amazon key uploads together): the next is 429 `rate_limited` (`limit` `store_key_checks`, with `Retry-After`). Any other id is 404 `store_key_not_found`.
      */
     post: operations['test_play_key'];
     delete?: never;
@@ -1862,6 +1950,140 @@ export interface components {
       usage: components['schemas']['Usage'];
     };
     /**
+     * AmazonKey
+     * @description An Amazon Appstore key of the account: the credential VibeView uses with Amazon's App
+     *     Submission API for the account's apps. ``store``: `amazon`. ``kind``: `client_credentials`
+     *     (a security profile's client id and client secret); an open set. ``client_id`` is as
+     *     uploaded (without surrounding whitespace). The client secret is never returned.
+     *     ``last_used_at`` (unix seconds) is the last time Amazon accepted the key (its upload or a
+     *     check); ``created`` is unix seconds.
+     */
+    AmazonKey: {
+      /** Client Id */
+      client_id: string;
+      /** Created */
+      created: number;
+      /** Id */
+      id: string;
+      /** Kind */
+      kind: string;
+      /** Last Used At */
+      last_used_at: number | null;
+      /** Livemode */
+      livemode: boolean;
+      /** Name */
+      name: string;
+      /**
+       * Object
+       * @default store_key
+       * @constant
+       * @enum {string}
+       */
+      object: 'store_key';
+      /** Store */
+      store: string;
+    };
+    /** AmazonKeyList */
+    AmazonKeyList: {
+      /** Data */
+      data: components['schemas']['AmazonKey'][];
+      /** Has More */
+      has_more: boolean;
+      /**
+       * Object
+       * @default list
+       * @constant
+       * @enum {string}
+       */
+      object: 'list';
+    };
+    /**
+     * AmazonKeyUpload
+     * @description An Amazon Appstore App Submission API key, as JSON: the client id and client secret
+     *     of a security profile attached to the App Submission API (Amazon Developer Console,
+     *     My Settings, API Access). ``name`` (default `amazon`) names the key in the account:
+     *     uploading under a name the account already has replaces that key (the same id).
+     */
+    AmazonKeyUpload: {
+      /**
+       * Client Id
+       * @description The security profile's client ID, 1 to 256 characters (surrounding whitespace is removed).
+       */
+      client_id: string;
+      /**
+       * Client Secret
+       * @description The security profile's client secret, 1 to 1024 characters (surrounding whitespace is removed). Write-only: never returned and never repeated in an error.
+       */
+      client_secret: string;
+      /**
+       * Name
+       * @description 1 to 256 characters; default `amazon`.
+       */
+      name?: string | null;
+    };
+    /**
+     * AmazonSubmissionCreate
+     * @description A submission of one of the account's builds to the Amazon Appstore.
+     */
+    AmazonSubmissionCreate: {
+      /**
+       * Amazon App Id
+       * @description The app's App ID in the Amazon Developer Console (`amzn1.devportal.mobileapp.` and 32 hex characters). Saved on the app, so later submissions may leave it out; another one replaces the saved one. Required while the app has none saved.
+       */
+      amazon_app_id?: string | null;
+      /**
+       * Amazon Key
+       * @description The name of the account's Amazon Appstore key to submit with (its name, never its secret), read again when the upload starts. Without it: the account's only Amazon key, or the one named `amazon`.
+       */
+      amazon_key?: string | null;
+      /**
+       * Build
+       * @description One of the account's builds (its id): a production build of an Android or Android TV app that succeeded and made an `.apk` of at most 300 MB (Amazon takes no `.aab`).
+       */
+      build: string;
+      /**
+       * Release Notes
+       * @description What's new in this version, written into every language of the app's Amazon listing. Required, not blank.
+       */
+      release_notes: string;
+      /**
+       * Store
+       * @description `amazon`: the build goes to the Amazon Appstore and straight to Amazon's review; Amazon publishes it once approved. Only for an Android or Android TV build whose file is an `.apk`. Not for an account of a test partner (Amazon has no test track).
+       * @constant
+       * @enum {string}
+       */
+      store: 'amazon';
+    };
+    /**
+     * AmazonSubmitRequest
+     * @description Send an Android or Android TV `.apk` to the Amazon Appstore: a submission's settings,
+     *     as `POST /submissions` takes them with `store` `amazon`.
+     */
+    AmazonSubmitRequest: {
+      /**
+       * Amazon App Id
+       * @description The app's App ID in the Amazon Developer Console (`amzn1.devportal.mobileapp.` and 32 hex characters). Saved on the app, so later submissions may leave it out; another one replaces the saved one. Required while the app has none saved.
+       */
+      amazon_app_id?: string | null;
+      /**
+       * Amazon Key
+       * @description The name of the account's Amazon Appstore key to submit with (its name, never its secret), read again when the upload starts. Without it: the account's only Amazon key, or the one named `amazon`.
+       */
+      amazon_key?: string | null;
+      /**
+       * Release Notes
+       * @description What's new in this version, written into every language of the app's Amazon listing. Required, not blank.
+       */
+      release_notes: string;
+      /**
+       * Store
+       * @description `amazon`: the build goes to the Amazon Appstore and straight to Amazon's review; Amazon publishes it once approved. Only for an Android or Android TV build whose file is an `.apk`. Not for an account of a test partner (Amazon has no test track).
+       * @constant
+       * @enum {string}
+       */
+      store: 'amazon';
+    };
+    /**
      * App
      * @description An app the account can start a session on. ``access``: ``own`` (the account's own
      *     app) or ``shared`` (an app your organization shares with your partner: the account can
@@ -2305,6 +2527,13 @@ export interface components {
        */
       release_notes?: string | null;
       /**
+       * Release Notes By Locale
+       * @description What to Test in other languages: an object of App Store language code (as App Store Connect lists it, for example `de-DE`, `fr-FR`, `ja`) to that language's text, at most 4,000 characters each and at most 50 languages. Needs `release_notes`, the text in the app's primary language. A language App Store Connect does not take for the build, or the primary language itself, is left out and listed in the submission's `release_notes_not_added`; the testers still get the build. Only the languages sent are set: a language you did not send for this submission is never touched. All of a submission's text together (its notes in every language and, on TestFlight, its group names) must fit in one of its events, 64 KB: as a guide, about 45,000 characters of plain English text, fewer in other scripts.
+       */
+      release_notes_by_locale?: {
+        [key: string]: string;
+      } | null;
+      /**
        * Store
        * @description `app_store`: the build goes to App Store Connect and TestFlight. Only for an iOS or Apple TV build; an Android build is sent without `store`, to Google Play.
        * @constant
@@ -2338,6 +2567,13 @@ export interface components {
        * @description What to Test: what testers should try in this build, in the app's primary language; at most 4,000 characters. External groups need it.
        */
       release_notes?: string | null;
+      /**
+       * Release Notes By Locale
+       * @description What to Test in other languages: an object of App Store language code (as App Store Connect lists it, for example `de-DE`, `fr-FR`, `ja`) to that language's text, at most 4,000 characters each and at most 50 languages. Needs `release_notes`, the text in the app's primary language. A language App Store Connect does not take for the build, or the primary language itself, is left out and listed in the submission's `release_notes_not_added`; the testers still get the build. Only the languages sent are set: a language you did not send for this submission is never touched. All of a submission's text together (its notes in every language and, on TestFlight, its group names) must fit in one of its events, 64 KB: as a guide, about 45,000 characters of plain English text, fewer in other scripts.
+       */
+      release_notes_by_locale?: {
+        [key: string]: string;
+      } | null;
       /**
        * Store
        * @description `app_store`: the build goes to App Store Connect and TestFlight. Only for an iOS or Apple TV build; an Android build is sent without `store`, to Google Play.
@@ -2621,11 +2857,20 @@ export interface components {
      * BuildArtifact
      * @description The file a successful production build made. ``size`` in bytes and ``sha256`` its
      *     SHA-256 in hex, each null when not known. ``available``: it can be downloaded now
-     *     (`GET /builds/{id}/artifact`); false once it expired or was deleted.
+     *     (`GET /builds/{id}/artifact`); false once it expired or was deleted. ``download_url``:
+     *     that route's absolute address, the same for the build's whole life (it holds no
+     *     signature and never expires): send it with the same credential as any other request of
+     *     the account; it answers the file, or `410 artifact_unavailable` once the file is
+     *     gone.
      */
     BuildArtifact: {
       /** Available */
       available: boolean;
+      /**
+       * Download Url
+       * @description Where to download the file: this build's `GET /api/v1/builds/{id}/artifact`, as an absolute URL. It holds no signature and does not expire, so it also works from an event delivered again later. Send it with the account's credential: a partner key also sends `VibeView-Account` set to the account's id (the event's `account.id`); an account access token needs no header. Once the file expired or was deleted it answers `410 artifact_unavailable`.
+       */
+      download_url: string;
       /** Filename */
       filename: string;
       /** Sha256 */
@@ -2722,10 +2967,11 @@ export interface components {
         [key: string]: string;
       } | null;
       source: components['schemas']['BuildTemplateSourceRequest'];
-      /** @description Send the build to a store once it succeeds, with these settings (the members of `POST /submissions` but `build`): to Google Play for an Android or Android TV app, or with `store` `app_store` to TestFlight for an iOS or Apple TV app. Only for a production entry: with a simulator entry, or a shape that is not the app's store, it is 422 `invalid_request` (`field` `submit` or the member). Needs the scope `submissions:write` and a contract with submissions; the store key is checked now, and looked up by its name again when the upload starts. The submission is made by VibeView on your partner's authority, whichever key asked for the build. */
+      /** @description Send the build to a store once it succeeds, with these settings (the members of `POST /submissions` but `build`): to Google Play for an Android or Android TV app, with `store` `amazon` to the Amazon Appstore (an `.apk` only), or with `store` `app_store` to TestFlight for an iOS or Apple TV app. Only for a production entry: with a simulator entry, or a shape that is not the app's store, it is 422 `invalid_request` (`field` `submit` or the member). Needs the scope `submissions:write` and a contract with submissions; the store key is checked now, and looked up by its name again when the upload starts. The submission is made by VibeView on your partner's authority, whichever key asked for the build. */
       submit?:
         | components['schemas']['BuildSubmitRequest']
         | components['schemas']['AppStoreSubmitRequest']
+        | components['schemas']['AmazonSubmitRequest']
         | null;
       /**
        * Time Limit S
@@ -2805,10 +3051,11 @@ export interface components {
     /**
      * BuildSubmit
      * @description The submission the build asked for when it was created (its `submit`): ``store``
-     *     (`play` or `app_store`; an open set), ``track`` and ``play_key`` as asked for Google Play
-     *     (``play_key`` null when none was named), ``track`` `testflight` for the App Store,
-     *     ``asc_key`` as asked
-     *     for the App Store (null when none was named, and for Google Play). ``status`` (an open set):
+     *     (`play`, `app_store` or `amazon`; an open set), ``track`` and ``play_key`` as asked for Google
+     *     Play (``play_key`` null when none was named), ``track`` `testflight` for the App Store and
+     *     `amazon` for the Amazon Appstore (it has no track), ``asc_key`` as asked
+     *     for the App Store (null when none was named, and for another store), ``amazon_key`` as asked
+     *     for the Amazon Appstore (null when none was named, and for another store). ``status`` (an open set):
      *     `pending` (the build has not finished, or it succeeded and is about to be sent), `sent`
      *     (``submission`` is the submission sent for it), `refused` (it could not be sent:
      *     ``submission`` is the failed submission saying why), `skipped` (nothing was sent: the
@@ -2816,6 +3063,8 @@ export interface components {
      *     ``submission`` is null while `pending` and when `skipped`.
      */
     BuildSubmit: {
+      /** Amazon Key */
+      amazon_key: string | null;
       /** Asc Key */
       asc_key: string | null;
       /** Play Key */
@@ -2850,6 +3099,13 @@ export interface components {
        * @description What's new in this release, in the app's default language; at most 500 characters.
        */
       release_notes?: string | null;
+      /**
+       * Release Notes By Locale
+       * @description What's new in other languages: an object of Google Play language code (as Play lists it, for example `de-DE`, `fr-FR`, `es-419`) to that language's notes, at most 500 characters each and at most 50 languages, sent after `release_notes` in this order. Needs `release_notes`, the note in the app's default language, which is never repeated here. Each language must be on the app's store listing: one that is not fails the submission. All of a submission's text together (its notes in every language and, on TestFlight, its group names) must fit in one of its events, 64 KB: as a guide, about 45,000 characters of plain English text, fewer in other scripts.
+       */
+      release_notes_by_locale?: {
+        [key: string]: string;
+      } | null;
       /**
        * Release Status
        * @description `completed`, `draft` or `inProgress` (a staged rollout, with `rollout`). Default `completed`, and `draft` on the `production` track.
@@ -3402,7 +3658,9 @@ export interface components {
      *     of a session an embed key's visitor started, ``created_via`` (``embed``), ``embed_key``
      *     (the key's id) and ``visitor`` (the visitor token's ``sub``); on ``app.uploaded``,
      *     ``app_build`` (the new app build); on ``credential.expiring``, ``expiry`` (when the
-     *     credential stops signing and which notice it is); each absent from every other event.
+     *     credential stops signing and which notice it is); on ``submission.store_status_changed``,
+     *     ``previous_store_status`` (the submission's store status before the change; null when it
+     *     had none); each absent from every other event.
      */
     EventData: {
       /** App Build */
@@ -3417,6 +3675,7 @@ export interface components {
       expiry?: components['schemas']['EventExpiry'];
       /** Object */
       object: Record<string, unknown>;
+      previous_store_status?: components['schemas']['EventPreviousStoreStatus'] | null;
       /** Reason */
       reason?: string;
       /** Visitor */
@@ -3485,6 +3744,22 @@ export interface components {
       type: string;
     } & {
       [key: string]: unknown;
+    };
+    /**
+     * EventPreviousStoreStatus
+     * @description The submission's ``store_status`` before the change a ``submission.store_status_changed``
+     *     tells: ``state``, ``store_value``, ``release_status`` and ``rollout`` as they were (each as
+     *     the submission's ``store_status`` publishes it).
+     */
+    EventPreviousStoreStatus: {
+      /** Release Status */
+      release_status: string | null;
+      /** Rollout */
+      rollout: number | null;
+      /** State */
+      state: string;
+      /** Store Value */
+      store_value: string | null;
     };
     /**
      * ExportComplianceAnswer
@@ -3752,6 +4027,25 @@ export interface components {
       end: number;
       /** Start */
       start: number;
+    };
+    /**
+     * PublishedBy
+     * @description Who published a template revision: `type` `key` (a partner key; `key` is its id,
+     *     `pkey_…`, and `livemode` whether it is a live partner's key) or `person` (someone of your
+     *     organization on the Partner page; `key` and `livemode` null). A revision published with a
+     *     test partner's key is for test partners' accounts only: a live partner's account never sees
+     *     or builds on it.
+     */
+    PublishedBy: {
+      /** Key */
+      key: string | null;
+      /** Livemode */
+      livemode: boolean | null;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: 'person' | 'key';
     };
     /** RateLimits */
     RateLimits: {
@@ -4567,8 +4861,10 @@ export interface components {
     /**
      * Submission
      * @description A store submission of one of the account's builds. ``store`` (an open set): `play`
-     *     (Google Play), `app_store` (App Store Connect and TestFlight). ``track``: the Google Play
-     *     track it went to, or `testflight` for the App Store (null for a store without one).
+     *     (Google Play), `app_store` (App Store Connect and TestFlight), `amazon` (the Amazon
+     *     Appstore). ``track``: the Google Play
+     *     track it went to, `testflight` for the App Store, `amazon` for the Amazon Appstore (it has
+     *     no track); null for a store without one.
      *     ``status`` (an open set): `queued` (waiting to upload), `running` (uploading, or
      *     the store is still processing it), `succeeded` (the store took it), `failed`,
      *     `needs_action` (the store waits for the developer account's owner: ``needs_action_reason``
@@ -4577,7 +4873,9 @@ export interface components {
      *     set): what the store did with it, in more detail: `uploading`, `submission_failed`,
      *     `released` (released to Internal testing), `draft` (a draft in Play Console),
      *     `not_sent` (saved in Play Console, not sent for review), `sent` (sent to another track,
-     *     or as a staged rollout), for the App Store `uploaded` (in TestFlight, sent to no group),
+     *     or as a staged rollout), `amazon_review` (sent for Amazon's review: ``status`` `succeeded`;
+     *     Amazon's API tells nothing after that, so the review's outcome is in the Amazon Developer
+     *     Console), for the App Store `uploaded` (in TestFlight, sent to no group),
      *     `processing`, `distributing`, `in_review` (in Beta App Review), `waiting_on_apple`,
      *     `available` (its groups' testers can install it), `needs_action`, `distribution_failed`,
      *     `stopped`, `cancelled`, and more that other stores add; treat an unknown one by its
@@ -4588,9 +4886,15 @@ export interface components {
      *     `apple_agreement_required`, `store_key_invalid`, `store_unavailable` (a TestFlight submission
      *     was not through its upload 7 days after it first waited, for that reason), `beta_group_not_found`
      *     (a build sent when it succeeded named a TestFlight group the app does not have),
+     *     `amazon_app_not_found` (the Amazon App ID is not one the key's developer account has),
+     *     `amazon_edit_in_progress` (the app has an edit open in the Amazon Developer Console that
+     *     VibeView did not make, or it changed while VibeView worked on it), `amazon_binary_unsupported`
+     *     (the Amazon app does not have exactly one binary VibeView can replace),
      *     `submission_error` (the store, or the
      *     request itself, refused it; ``error_summary`` says why), `internal` (VibeView's side
-     *     could not finish it; try again). ``play_key``: the name of the account's Google
+     *     could not finish it; try again). ``amazon_key``: the name of the account's Amazon Appstore
+     *     key it named, null when it named none and for another store; ``amazon_app_id``: the app's
+     *     Amazon App ID it went to (null for another store). ``play_key``: the name of the account's Google
      *     Play key it named, null when it named none (the account's only key, or the one named
      *     `play`, signs it). ``version_code`` and ``version_name``: the version sent to the
      *     store (read from the build's file when it is submitted, confirmed by the store's
@@ -4598,17 +4902,28 @@ export interface components {
      *     and ``build_number`` its build number. ``asc_key``: the name of the App Store Connect
      *     key it uploads with. ``beta_groups``: the TestFlight groups it goes to (empty: uploaded
      *     to no group; null for another store). ``release_notes``: the notes sent with it (What to
-     *     Test for TestFlight). ``export_compliance``: the TestFlight export-compliance answer and
-     *     its source, null while there is none. ``needs_action_reason`` (an open set; null unless
-     *     ``status`` is `needs_action`): `apple_app_not_found`, `apple_agreement_required`,
-     *     `store_key_invalid`, `store_key_not_found`, `store_key_insufficient_role`, `store_unavailable`,
-     *     `store_refused`, `store_processing_delayed`, `export_compliance_required`,
-     *     `export_compliance_documents_required`, `release_notes_required`,
+     *     Test for TestFlight), in the app's default language; ``release_notes_by_locale``: the notes
+     *     in other languages, by language code (trimmed; null when none). ``release_notes_not_added``:
+     *     for TestFlight, the languages of ``release_notes_by_locale`` App Store Connect did not set
+     *     for the build (refused for the build, or the app's primary language); the submission still
+     *     goes on. Null until What to Test is set, when every language was set, and
+     *     for Google Play (which fails the submission instead). ``export_compliance``: the
+     *     TestFlight export-compliance answer and its source, null while there is none.
+     *     ``needs_action_reason`` (an open set; null unless ``status`` is `needs_action`):
+     *     `apple_app_not_found`, `apple_agreement_required`, `store_key_invalid`, `store_key_not_found`,
+     *     `store_key_insufficient_role`, `store_unavailable`, `store_refused`, `store_processing_delayed`,
+     *     `export_compliance_required`, `export_compliance_documents_required`, `release_notes_required`,
      *     `beta_test_information_required`, `beta_review_contact_required`, `beta_review_in_progress`,
      *     `beta_review_rejected` (what each asks of the developer account: the publishing guide).
-     *     ``created`` and ``finished`` are unix seconds. Every `needs_action_reason` and `failure_reason` known today is listed in `x-vibeview-submission-reasons`; new values may be added.
+     *     ``store_status``: what the store says about it after its upload succeeded (Google Play,
+     *     TestFlight), null until the store reported it and for a store that reports nothing (the
+     *     Amazon Appstore). ``created`` and ``finished`` are unix seconds. Every `needs_action_reason` and `failure_reason` known today is listed in `x-vibeview-submission-reasons`; new values may be added.
      */
     Submission: {
+      /** Amazon App Id */
+      amazon_app_id: string | null;
+      /** Amazon Key */
+      amazon_key: string | null;
       /** App */
       app: string | null;
       /** Asc Key */
@@ -4645,12 +4960,19 @@ export interface components {
       play_key: string | null;
       /** Release Notes */
       release_notes: string | null;
+      /** Release Notes By Locale */
+      release_notes_by_locale: {
+        [key: string]: string;
+      } | null;
+      /** Release Notes Not Added */
+      release_notes_not_added: string[] | null;
       /** State */
       state: string;
       /** Status */
       status: string;
       /** Store */
       store: string;
+      store_status: components['schemas']['SubmissionStoreStatus'] | null;
       /** Track */
       track: string | null;
       /** Version Code */
@@ -4713,6 +5035,13 @@ export interface components {
        */
       release_notes?: string | null;
       /**
+       * Release Notes By Locale
+       * @description What's new in other languages: an object of Google Play language code (as Play lists it, for example `de-DE`, `fr-FR`, `es-419`) to that language's notes, at most 500 characters each and at most 50 languages, sent after `release_notes` in this order. Needs `release_notes`, the note in the app's default language, which is never repeated here. Each language must be on the app's store listing: one that is not fails the submission. All of a submission's text together (its notes in every language and, on TestFlight, its group names) must fit in one of its events, 64 KB: as a guide, about 45,000 characters of plain English text, fewer in other scripts.
+       */
+      release_notes_by_locale?: {
+        [key: string]: string;
+      } | null;
+      /**
        * Release Status
        * @description `completed`, `draft` or `inProgress` (a staged rollout, with `rollout`). Default `completed`, and `draft` on the `production` track.
        */
@@ -4732,11 +5061,13 @@ export interface components {
     /**
      * SubmissionCreateRequest
      * @description A submission of one of the account's builds: to Google Play (an Android or Android TV
-     *     build, no `store`), or to TestFlight (an iOS or Apple TV build, `store` `app_store`).
+     *     build, no `store`), to the Amazon Appstore (an Android or Android TV `.apk`, `store`
+     *     `amazon`), or to TestFlight (an iOS or Apple TV build, `store` `app_store`).
      */
     SubmissionCreateRequest:
       | components['schemas']['SubmissionCreate']
-      | components['schemas']['AppStoreSubmissionCreate'];
+      | components['schemas']['AppStoreSubmissionCreate']
+      | components['schemas']['AmazonSubmissionCreate'];
     /**
      * SubmissionExportCompliance
      * @description The export-compliance answer the submission goes with, and where it came from
@@ -4762,9 +5093,16 @@ export interface components {
       beta_groups?: string[] | null;
       /**
        * Release Notes
-       * @description New What to Test notes (at most 4,000 characters). External groups need notes when the build has none.
+       * @description New What to Test in the app's primary language (at most 4,000 characters). External groups need notes when the build has none.
        */
       release_notes?: string | null;
+      /**
+       * Release Notes By Locale
+       * @description New What to Test in other languages, as on `POST /submissions` (App Store language codes, at most 4,000 characters each and 50 languages); only with `release_notes`. Only the languages sent change; a language sent earlier for this submission is written again with the text last sent, and one never sent for it is never touched. All of a submission's text together (its notes in every language and, on TestFlight, its group names) must fit in one of its events, 64 KB: as a guide, about 45,000 characters of plain English text, fewer in other scripts.
+       */
+      release_notes_by_locale?: {
+        [key: string]: string;
+      } | null;
     };
     /** SubmissionList */
     SubmissionList: {
@@ -4805,6 +5143,57 @@ export interface components {
       /** Submission */
       submission: string;
     };
+    /**
+     * SubmissionStoreStatus
+     * @description What the store says about the submission after its upload, as VibeView last read it (``checked``
+     *     dates it). ``state`` (an open set): `draft` (a draft on its Google Play track),
+     *     `not_sent_for_review` (not sent on yet, and VibeView will not send it on by itself: on
+     *     Google Play, send it for review in Play Console; on TestFlight, not given to the groups still
+     *     waiting for it:
+     *     ``needs_action_reason`` says what while the submission waits for you, ``failure_reason`` why
+     *     after a failed submission, or none of its groups exists any more), `processing` (the store,
+     *     or VibeView's TestFlight steps, still working on it), `processing_failed` (Apple could not
+     *     process the build: a new build is the remedy), `in_review` (in the store's review: Google's
+     *     review, Apple's Beta App Review or export compliance review), `approved` (passed review: on
+     *     Google Play it waits to be published in Play Console; on TestFlight external testers are not
+     *     added yet), `rejected` (a review decision only), `available` (Google Play: available on its
+     *     track, also when the release is halted; TestFlight: ready to test: Apple finished with it
+     *     and the testers of every group it goes to can install it, a group deleted in App Store
+     *     Connect left out (with no group chosen no tester has it yet), or after a failed submission
+     *     the groups that got it; sending it to more groups shows `processing` again until they have
+     *     it), `superseded` (Google Play: the version is no longer on the track), `expired`
+     *     (TestFlight), `unknown` (a store value VibeView gives no normalised meaning yet, for example
+     *     one a store adds later: ``store_value`` says which).
+     *     ``store_value``: the store's own value, verbatim (Google Play's release lifecycle state, App
+     *     Store Connect's beta state); new values appear without notice. ``track``: as the
+     *     submission's. ``release_status`` and ``rollout``: Google Play only, the release as VibeView
+     *     last set it, not updated when the release is changed in Play Console (null for TestFlight).
+     *     ``changed``: when VibeView saw ``state`` or ``store_value`` change; ``checked``: the last
+     *     successful read (unix seconds). ``following``: VibeView still has a read of it scheduled
+     *     (reads pause while the account cannot act); false once it stopped (after Stop following on
+     *     TestFlight, the state it had stays). A change of ``state``, ``store_value``,
+     *     ``release_status`` or ``rollout`` sends ``submission.store_status_changed`` once (not the
+     *     first status when it only confirms what the submission's ``state`` said at its upload); a
+     *     new ``checked`` or ``following`` alone sends nothing.
+     */
+    SubmissionStoreStatus: {
+      /** Changed */
+      changed: number | null;
+      /** Checked */
+      checked: number | null;
+      /** Following */
+      following: boolean;
+      /** Release Status */
+      release_status: string | null;
+      /** Rollout */
+      rollout: number | null;
+      /** State */
+      state: string;
+      /** Store Value */
+      store_value: string | null;
+      /** Track */
+      track: string | null;
+    };
     /** SubmissionTestflightGroupList */
     SubmissionTestflightGroupList: {
       /** Data */
@@ -4821,12 +5210,61 @@ export interface components {
     };
     /**
      * SubmitRequest
-     * @description A build's `submit`: the Google Play shape, or the App Store shape (`store`
-     *     `app_store`).
+     * @description A build's `submit`: the Google Play shape, the App Store shape (`store` `app_store`),
+     *     or the Amazon Appstore shape (`store` `amazon`).
      */
     SubmitRequest:
       | components['schemas']['BuildSubmitRequest']
-      | components['schemas']['AppStoreSubmitRequest'];
+      | components['schemas']['AppStoreSubmitRequest']
+      | components['schemas']['AmazonSubmitRequest'];
+    /**
+     * TemplateRevisionOut
+     * @description One published revision of a template: its id (opaque), its template's id, the
+     *     archive's SHA-256 and size in bytes, the manifest as published, and who published it
+     *     (`published_by`; null for a revision whose publisher is not known).
+     */
+    TemplateRevisionOut: {
+      /** Created */
+      created: number;
+      /** Id */
+      id: string;
+      /** Livemode */
+      livemode: boolean;
+      /** Manifest */
+      manifest: Record<string, unknown>;
+      /**
+       * Object
+       * @default template_revision
+       * @constant
+       * @enum {string}
+       */
+      object?: 'template_revision';
+      published_by: components['schemas']['PublishedBy'] | null;
+      /** Size */
+      size: number;
+      /** Source Sha256 */
+      source_sha256: string;
+      /** Template */
+      template: string;
+    };
+    /**
+     * TemplateRevisionPublish
+     * @description A revision to publish, sent as `multipart/form-data`: the manifest as a form field
+     *     (JSON text) and the project as the `source` file. The partner document's form only: the
+     *     route reads the two members itself (its own 422 names a missing one).
+     */
+    TemplateRevisionPublish: {
+      /**
+       * Manifest
+       * @description The manifest as JSON text: `platforms` (an entry per platform: `command`, `artifact_path`, `distribution` and optional `node`, `xcode`, `profile`, `auto_increment`) and optionally `variables` (the names an account may supply). Unknown keys and repeated keys are 422 `invalid_request`.
+       */
+      manifest: string;
+      /**
+       * Source
+       * @description The project: a gzip-compressed tar archive of at most 500 MB, its top level the project's root.
+       */
+      source: string;
+    };
     /**
      * TestInformationUpdate
      * @description One language's TestFlight test information. Only the members sent change; Apple keeps a
@@ -7215,6 +7653,53 @@ export interface operations {
       };
     };
   };
+  publish_template_revision: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+        /** @example tpl_0000000000000000 */
+        tpl: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['TemplateRevisionPublish'];
+      };
+    };
+    responses: {
+      /** @description The same manifest and archive were already published: the existing revision. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateRevisionOut'];
+        };
+      };
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateRevisionOut'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_partner_usage: {
     parameters: {
       query?: {
@@ -8026,6 +8511,160 @@ export interface operations {
       };
     };
   };
+  list_amazon_keys: {
+    parameters: {
+      query?: {
+        /** @description 1 to 100. */
+        limit?: number;
+        /** @description A store key id from a previous page: the page after it. */
+        starting_after?: string | null;
+      };
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AmazonKeyList'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  add_amazon_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer. */
+        'Idempotency-Key'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AmazonKeyUpload'];
+      };
+    };
+    responses: {
+      /** @description The account had a key of that name: it was replaced (the same id). */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AmazonKey'];
+        };
+      };
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AmazonKey'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_amazon_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example amznkey_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoreKeyDeleted'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  test_amazon_key: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+      };
+      path: {
+        /** @example amznkey_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoreKeyCheck'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_asc_keys: {
     parameters: {
       query?: {
@@ -8462,6 +9101,22 @@ export interface operations {
         build?: string | null;
         /** @description Only the submissions of this app of the account (an app id). */
         app?: string | null;
+        /** @description Only the submissions whose `store_status.state` is this now (for example `in_review`). Only the states listed here are accepted (more may be added). */
+        store_state?:
+          | (
+              | 'draft'
+              | 'not_sent_for_review'
+              | 'processing'
+              | 'processing_failed'
+              | 'in_review'
+              | 'approved'
+              | 'rejected'
+              | 'available'
+              | 'superseded'
+              | 'expired'
+              | 'unknown'
+            )
+          | null;
       };
       header?: {
         /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */

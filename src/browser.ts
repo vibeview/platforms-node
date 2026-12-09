@@ -36,6 +36,8 @@ export class EventsResource extends VibeView {}
 export class PartnerUsageResource extends VibeView {}
 export class WebhookEndpointsResource extends VibeView {}
 export class SharesResource extends VibeView {}
+export class TemplatesResource extends VibeView {}
+export class TemplateRevisionsResource extends VibeView {}
 export class EmbedKeysResource extends VibeView {}
 export class WebhookDeliveriesResource extends VibeView {}
 export class DevicePoolsResource extends VibeView {}
@@ -47,6 +49,7 @@ export class SessionsResource extends VibeView {}
 export class CollabResource extends VibeView {}
 export class PlayKeysResource extends VibeView {}
 export class AppStoreKeysResource extends VibeView {}
+export class AmazonKeysResource extends VibeView {}
 export class SigningCredentialsResource extends VibeView {}
 export class BuildVariablesResource extends VibeView {}
 export class BuildsResource extends VibeView {}

@@ -34,6 +34,10 @@ export type NeedsActionReason = KnownNeedsActionReason | (string & {});
  */
 export const SUBMISSION_FAILURE_REASONS = [
   'account_unavailable',
+  'amazon_app_not_found',
+  'amazon_binary_unsupported',
+  'amazon_edit_in_progress',
+  'amazon_review_in_progress',
   'apple_agreement_required',
   'apple_app_not_found',
   'beta_group_not_found',

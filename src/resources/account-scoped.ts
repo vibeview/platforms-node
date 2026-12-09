@@ -54,6 +54,9 @@ import type {
   SessionPresence,
   SessionRunAgentToolParams,
   PlayKeyUploadParams,
+  AmazonKey,
+  AmazonKeyListParams,
+  AmazonKeyUploadParams,
   AppStoreKey,
   AppStoreKeyCheck,
   AppStoreKeyListParams,
@@ -667,6 +670,48 @@ export class AppStoreKeysResource {
   }
 }
 
+/**
+ * The account's Amazon Appstore keys (scopes `store_keys:metadata` to list, `store_keys:write`
+ * to upload, delete and check): a security profile's client ID and client secret. The client
+ * secret is never returned.
+ */
+export class AmazonKeysResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists the account's Amazon Appstore keys, newest first. */
+  list(params?: AmazonKeyListParams, options?: RequestOptions): PagePromise<List<AmazonKey>> {
+    return this.#t.list(OPERATIONS.list_amazon_keys, { query: params, options });
+  }
+
+  /**
+   * Uploads an Amazon security profile's client ID and client secret under `name` (default
+   * `amazon`), checked with Amazon first: nothing is saved unless Amazon accepts them. An
+   * upload under a name the account already has replaces that key (the same id, answered
+   * `200`); a new name answers `201`. Credentials Amazon refuses answer
+   * `422 store_key_invalid`; no usable answer from Amazon answers `503 store_unavailable`
+   * (try again). Each upload that reaches Amazon counts toward the account's 10 store calls a
+   * minute, shared with key checks (`429 rate_limited`, `limit` `store_key_checks`).
+   */
+  upload(params: AmazonKeyUploadParams, options?: RequestOptions): Promise<APIResponse<AmazonKey>> {
+    return this.#t.request(OPERATIONS.add_amazon_key, { body: params, options });
+  }
+
+  /** Deletes one of the account's Amazon Appstore keys. */
+  del(key: string, options?: RequestOptions): Promise<APIResponse<StoreKeyDeleted>> {
+    return this.#t.request(OPERATIONS.delete_amazon_key, { path: { public_id: key }, options });
+  }
+
+  /** Signs in to Amazon with the key, now, and returns what Amazon answered. */
+  check(key: string, options?: RequestOptions): Promise<APIResponse<StoreKeyCheck>> {
+    return this.#t.request(OPERATIONS.test_amazon_key, { path: { public_id: key }, options });
+  }
+}
+
 /** The file name in a `Content-Disposition` header (its `filename*` UTF-8 form first). */
 function dispositionFilename(header: string | undefined): string | null {
   if (header === undefined) return null;
@@ -822,7 +867,9 @@ export class SubmissionsResource {
    * submission, `queued`. With `store: 'app_store'`, sends a succeeded production iOS or Apple
    * TV build to TestFlight instead: uploaded with the account's App Store Connect key (`asc_key`,
    * else its only key), to the TestFlight groups named in `beta_groups` (none: uploaded only),
-   * with `release_notes` (What to Test) and `uses_non_exempt_encryption`. Sent with an
+   * with `release_notes` (What to Test) and `uses_non_exempt_encryption`. On either store,
+   * `release_notes` is the note in the app's default language and `release_notes_by_locale`
+   * adds the notes in other languages, by the store's language code. Sent with an
    * `Idempotency-Key` (yours, or one the client makes), so a retry never uploads twice. An
    * account of a test partner submits to Google Play's `internal` track and to internal
    * TestFlight groups only.
@@ -904,8 +951,10 @@ export class SubmissionsResource {
 
   /**
    * Sends a build whose TestFlight distribution finished to more of the app's groups (by name),
-   * or sets new What to Test notes, without uploading it again. Sent with an `Idempotency-Key`.
-   * An account of a test partner sends to internal groups only.
+   * or sets new What to Test notes, without uploading it again. Only the languages sent change
+   * (`release_notes`, `release_notes_by_locale`); a language sent earlier for this submission is
+   * written again with the text last sent, and one never sent for it is never touched. Sent with
+   * an `Idempotency-Key`. An account of a test partner sends to internal groups only.
    */
   addTestflightGroups(
     submission: string,

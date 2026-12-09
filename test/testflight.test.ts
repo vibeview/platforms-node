@@ -25,12 +25,17 @@ const submission: Submission = {
   asc_key: 'team',
   beta_groups: [{ name: 'QA', internal: true, state: 'pending' }],
   release_notes: null,
+  release_notes_by_locale: null,
+  release_notes_not_added: null,
   export_compliance: null,
   needs_action_reason: null,
   build_number: '42',
+  store_status: null,
   created: 1764072000,
   finished: null,
   livemode: false,
+  amazon_key: null,
+  amazon_app_id: null,
 };
 
 describe('TestFlight after the upload', () => {

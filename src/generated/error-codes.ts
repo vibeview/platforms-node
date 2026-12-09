@@ -313,7 +313,7 @@ export const ERROR_CODES = {
   store_key_invalid: {
     status: 422,
     meaning:
-      "The store key cannot be stored: a Google Play file that is not a service account's JSON key (it needs `client_email` and `private_key`), an App Store Connect file that is not a .p8 key or a key Apple refused, or a file over 256 KB.",
+      "The store key cannot be stored: a Google Play file that is not a service account's JSON key (it needs `client_email` and `private_key`), an App Store Connect file that is not a .p8 key or a key Apple refused, Amazon Appstore credentials Amazon refused, or a file over 256 KB.",
   },
   store_key_not_found: { status: 404, meaning: 'No store key of this account has that id.' },
   store_key_required: {
@@ -336,7 +336,8 @@ export const ERROR_CODES = {
   },
   submission_not_allowed_on_test: {
     status: 403,
-    meaning: "An account of a test partner submits to Google Play's `internal` track only.",
+    meaning:
+      "An account of a test partner submits to Google Play's `internal` track and internal TestFlight groups only, and never to the Amazon Appstore, which has no test track.",
   },
   submission_not_found: { status: 404, meaning: 'No submission of this account has that id.' },
   submission_state_conflict: {

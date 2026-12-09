@@ -37,6 +37,14 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
   retry_webhook_delivery: ['webhookDeliveries.retry', (c) => c.webhookDeliveries.retry('evd_1')],
   list_shares: ['shares.list', (c) => c.shares.list()],
   list_embed_keys: ['embedKeys.list', (c) => c.embedKeys.list()],
+  publish_template_revision: [
+    'templates.revisions.publish',
+    (c) =>
+      c.templates.revisions.publish('tpl_1', {
+        manifest: { platforms: {} },
+        source: new Uint8Array([1]),
+      }),
+  ],
   list_device_pools: ['devicePools.list', (c) => c.devicePools.list()],
   list_apps: ['apps.list', (c) => c.apps.list()],
   get_app: ['apps.retrieve', (c) => c.apps.retrieve('a_1')],
@@ -106,6 +114,13 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
   ],
   delete_asc_key: ['appStoreKeys.del', (c) => c.appStoreKeys.del('asckey_1')],
   test_asc_key: ['appStoreKeys.check', (c) => c.appStoreKeys.check('asckey_1')],
+  list_amazon_keys: ['amazonKeys.list', (c) => c.amazonKeys.list()],
+  add_amazon_key: [
+    'amazonKeys.upload',
+    (c) => c.amazonKeys.upload({ client_id: 'cid', client_secret: 'cs' }),
+  ],
+  delete_amazon_key: ['amazonKeys.del', (c) => c.amazonKeys.del('amznkey_1')],
+  test_amazon_key: ['amazonKeys.check', (c) => c.amazonKeys.check('amznkey_1')],
   list_builds: ['builds.list', (c) => c.builds.list()],
   get_build: ['builds.retrieve', (c) => c.builds.retrieve('b_1')],
   get_build_logs: ['builds.logs', (c) => c.builds.logs('b_1', { offset: 10 })],

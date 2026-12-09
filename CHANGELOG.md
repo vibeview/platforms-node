@@ -7,6 +7,59 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-09
+
+### Added
+
+- `templates.revisions.publish(template, { manifest, source })`: publish a revision of one of
+  your build templates from a release pipeline, with a publish key (a key holding
+  `templates:publish` alone, with an IP allowlist of /16 or narrower networks, /32 for IPv6).
+  The same manifest and archive again answer the same revision, so a retry is safe.
+  `TemplateRevision.published_by` says who published it (`key` with the key's id and its
+  `livemode`, or `person`); a revision published with a test key is for test accounts only,
+  until the same release is published again with a live key or on the Partner page.
+- Release notes in several languages: `release_notes_by_locale` on `submissions.create` (both
+  stores) and in a template build's `submit`, an object of the store's language code to that
+  language's notes, beside `release_notes` (the default language's note, still required with it).
+  The submission object returns it.
+- `release_notes_not_added` on the submission object: for TestFlight, the language codes App Store
+  Connect did not set for the build (the submission still goes on); `null` until What to Test is
+  set, when every language was set, and for Google Play.
+- `release_notes_by_locale` on `submissions.addTestflightGroups` too. You set the languages you
+  send: a language you never sent for the submission is never touched, and one you sent is
+  written again with the text you last sent; to change it, send it.
+- `download_url` on a build's `artifact` (`BuildArtifact`), in a read and in the
+  `build.succeeded` event: the absolute address of the build's artifact download. It holds no
+  signature and does not expire, so it works whenever you use it, also from an event delivered
+  again later; send it with the account's credential (or use `builds.downloadArtifact`).
+- All the text of a submission together (notes in every language and the TestFlight group names)
+  must fit in one event of 64 KB, about 45,000 characters of plain English text, fewer in other
+  scripts: more is `422 invalid_request` on the member that takes the most
+  (`release_notes_by_locale`, `release_notes` or `beta_groups`).
+- `store_status` on the submission object (type `SubmissionStoreStatus`): what Google Play or
+  TestFlight says about a submission after its upload (`state`, the store's own `store_value`,
+  `changed`, `checked`, `following`; `null` until the store reported it, and for the Amazon
+  Appstore), and the `store_state` filter on `submissions.list` (one of the listed states).
+- The `submission.store_status_changed` event (`EVENT_TYPES['submission.store_status_changed']`,
+  `sent: true`): sent once each time a submission's `store_status` `state`, `store_value`,
+  `release_status` or `rollout` changes (not for a first status that only matches the
+  submission's own `state`), with the submission as `data.object` and the status before the
+  change as `data.previous_store_status` (`null` when it had none).
+- Amazon Appstore keys of an account: the new `amazonKeys` resource (`list`, `upload`, `del`,
+  `check`) for a security profile's client ID and client secret (the secret is write-only and
+  never returned). An upload is checked with Amazon before it is saved: refused credentials are
+  `422 store_key_invalid`, no usable answer `503 store_unavailable`. New types `AmazonKey`,
+  `AmazonKeyListParams` and `AmazonKeyUploadParams`; a store key's `store` can be `amazon`, its
+  `kind` `client_credentials`.
+- Amazon Appstore submissions: `submissions.create` takes a third shape, `store: 'amazon'`, for a
+  succeeded production Android or Android TV `.apk`, with `amazon_key`, `amazon_app_id` and
+  `release_notes` (required). It goes straight to Amazon's review; `succeeded` with `state`
+  `amazon_review` means Amazon has it. A build's `submit` takes the same shape. A submission has
+  the new members `amazon_key` and `amazon_app_id`, and a build's `submit` the new member
+  `amazon_key`; both read `track` `amazon`. New failure reasons `amazon_app_not_found`,
+  `amazon_edit_in_progress`, `amazon_binary_unsupported` and `amazon_review_in_progress`. Not for an account of a test partner
+  (`403 submission_not_allowed_on_test`).
+
 ## [0.17.0] - 2026-12-07
 
 ### Added

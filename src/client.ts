@@ -9,6 +9,7 @@ import {
   DevicePoolsResource,
   PlayKeysResource,
   AppStoreKeysResource,
+  AmazonKeysResource,
   SessionsResource,
   SigningCredentialsResource,
   SubmissionsResource,
@@ -24,6 +25,7 @@ import {
   WebhookEndpointsResource,
   SharesResource,
   EmbedKeysResource,
+  TemplatesResource,
 } from './resources/partner';
 import { checkMaxRetries, checkTimeoutMs, Transport } from './transport';
 import { VERSION } from './version';
@@ -164,6 +166,8 @@ export class VibeView {
   readonly shares: SharesResource;
   /** Your partner's embed keys on the apps your organization shares with it. */
   readonly embedKeys: EmbedKeysResource;
+  /** Your organization's build templates: publishing their revisions. */
+  readonly templates: TemplatesResource;
   readonly webhookDeliveries: WebhookDeliveriesResource;
   readonly devicePools: DevicePoolsResource;
   /** The apps the account can start a session on: its own and those shared with your partner. */
@@ -176,6 +180,8 @@ export class VibeView {
   readonly playKeys: PlayKeysResource;
   /** The account's App Store Connect API keys. */
   readonly appStoreKeys: AppStoreKeysResource;
+  /** The account's Amazon Appstore keys. */
+  readonly amazonKeys: AmazonKeysResource;
   /** The account's signing credentials (Android keystores). */
   readonly signingCredentials: SigningCredentialsResource;
   /** The account's build variables. */
@@ -250,6 +256,7 @@ export class VibeView {
     this.webhookEndpoints = new WebhookEndpointsResource(this.#transport);
     this.shares = new SharesResource(this.#transport);
     this.embedKeys = new EmbedKeysResource(this.#transport);
+    this.templates = new TemplatesResource(this.#transport);
     this.webhookDeliveries = new WebhookDeliveriesResource(this.#transport);
     this.devicePools = new DevicePoolsResource(this.#transport);
     this.apps = new AppsResource(this.#transport);
@@ -258,6 +265,7 @@ export class VibeView {
     this.sessions = new SessionsResource(this.#transport);
     this.playKeys = new PlayKeysResource(this.#transport);
     this.appStoreKeys = new AppStoreKeysResource(this.#transport);
+    this.amazonKeys = new AmazonKeysResource(this.#transport);
     this.signingCredentials = new SigningCredentialsResource(this.#transport);
     this.buildVariables = new BuildVariablesResource(this.#transport);
     this.builds = new BuildsResource(this.#transport);

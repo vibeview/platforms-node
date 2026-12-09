@@ -117,6 +117,13 @@ export const OPERATIONS = {
   ),
   list_shares: op('list_shares', 'GET', '/partners/{ptn}/shares', { paginated: true }),
   list_embed_keys: op('list_embed_keys', 'GET', '/partners/{ptn}/embed-keys', { paginated: true }),
+  // Publishing the same manifest and archive again answers the same revision (200).
+  publish_template_revision: op(
+    'publish_template_revision',
+    'POST',
+    '/partners/{ptn}/templates/{tpl}/revisions',
+    { harmlessRepeat: true },
+  ),
   list_device_pools: op('list_device_pools', 'GET', '/devices/pools', inAccount),
   list_apps: op('list_apps', 'GET', '/apps/', { ...inAccount, paginated: true }),
   get_app: op('get_app', 'GET', '/apps/{app_id}', inAccount),
@@ -223,6 +230,27 @@ export const OPERATIONS = {
     'POST',
     '/signing-credentials/asc-keys/{public_id}/test',
     // As the Google Play check: it changes nothing but the key's last_used_at.
+    { ...inAccount, harmlessRepeat: true },
+  ),
+  list_amazon_keys: op('list_amazon_keys', 'GET', '/signing-credentials/amazon-keys', {
+    ...inAccount,
+    paginated: true,
+  }),
+  add_amazon_key: op('add_amazon_key', 'POST', '/signing-credentials/amazon-keys', {
+    ...inAccount,
+    ...keyed,
+  }),
+  delete_amazon_key: op(
+    'delete_amazon_key',
+    'DELETE',
+    '/signing-credentials/amazon-keys/{public_id}',
+    inAccount,
+  ),
+  test_amazon_key: op(
+    'test_amazon_key',
+    'POST',
+    '/signing-credentials/amazon-keys/{public_id}/test',
+    // As the other store key checks: it changes nothing but the key's last_used_at.
     { ...inAccount, harmlessRepeat: true },
   ),
   list_builds: op('list_builds', 'GET', '/builds/', { ...inAccount, paginated: true }),

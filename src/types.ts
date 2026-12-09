@@ -185,6 +185,21 @@ export type AppEmbedKeyRotateSecretParams = Body<'rotate_app_embed_key_secret'>;
 export type Share = Schema<'ShareOut'>;
 export type ShareListParams = Query<'list_shares'>;
 
+/** A published revision of a build template: a manifest and a source archive. */
+export type TemplateRevision = Schema<'TemplateRevisionOut'>;
+/** A revision to publish (`templates.revisions.publish`; scope `templates:publish`). */
+export interface TemplateRevisionPublishParams {
+  /**
+   * The manifest: an object (sent as JSON) or its JSON text. `platforms` (each platform's
+   * entry) and optionally `variables` (the names an account may supply).
+   */
+  manifest: Record<string, unknown> | string;
+  /** The source archive: a gzip tar of at most 500 MB, as a `Blob` (a `File`) or its bytes. */
+  source: Blob | Uint8Array;
+  /** The archive's file name; default the `File`'s own name, else `source.tar.gz`. */
+  filename?: string;
+}
+
 /** A delivery of an event to an endpoint. */
 export type WebhookDelivery = Schema<'WebhookDeliveryOut'>;
 /** A delivery, with its attempts (`webhookDeliveries.retrieve`). */
@@ -236,6 +251,14 @@ export type AppStoreKeyListParams = Query<'list_asc_keys'>;
  * accepted key read (`capabilities`; a read, never proof the key may write).
  */
 export type AppStoreKeyCheck = Schema<'AppStoreKeyCheck'>;
+/** An Amazon Appstore key of the account (never the client secret). */
+export type AmazonKey = Schema<'AmazonKey'>;
+export type AmazonKeyListParams = Query<'list_amazon_keys'>;
+/**
+ * An Amazon security profile's client ID and client secret, and the name to store them under
+ * (`amazonKeys.upload`). The client secret is write-only.
+ */
+export type AmazonKeyUploadParams = Body<'add_amazon_key'>;
 /** A signing credential of the account (never a keystore file or a password). */
 export type SigningCredential = Schema<'SigningCredential'>;
 export type SigningCredentialListParams = Query<'list_signing_credentials'>;
@@ -376,8 +399,9 @@ export interface BuildArtifactDownload {
 export type Submission = Schema<'Submission'>;
 export type SubmissionListParams = Query<'list_submissions'>;
 /**
- * A submission of one of the account's builds: to a Google Play track, or (with
- * `store: 'app_store'`) to TestFlight.
+ * A submission of one of the account's builds: to a Google Play track, (with
+ * `store: 'app_store'`) to TestFlight, or (with `store: 'amazon'`, an Android `.apk`) to the
+ * Amazon Appstore.
  */
 export type SubmissionCreateParams = Body<'create_submission'>;
 /** A submission's log from an offset, and the offset to read on from. */
@@ -387,6 +411,8 @@ export type SubmissionLogParams = Query<'get_submission_log'>;
 export type SubmissionCheckParams = Body<'check_submission'>;
 /** More TestFlight groups (by name) or new What to Test notes for a finished distribution. */
 export type SubmissionGroupsAddParams = Body<'add_submission_beta_groups'>;
+/** What the store says about a submission after its upload (a submission's `store_status`). */
+export type SubmissionStoreStatus = Schema<'SubmissionStoreStatus'>;
 /** An app's TestFlight details: test information, the Beta App Review contact, its groups. */
 export type AppTestflight = Schema<'AppTestflight'>;
 export type AppTestflightParams = Query<'get_app_testflight'>;

@@ -48,18 +48,21 @@ describe('every operation of the API has exactly one SDK method', () => {
     expect(op.paginated).toBe(has('query', 'starting_after'));
     // Only a partner key may call an operation whose only scheme is PartnerKey.
     expect(op.keyOnly).toBe(expected.security.join(',') === 'PartnerKey');
-    // Repeated although it takes no key: presence, a store key check and a build's cancel
+    // Repeated although it takes no key: presence, a store key check, a build's cancel and a
+    // template revision's publish
     // ("repeating it is harmless").
     expect(op.harmlessRepeat).toBe(
       [
         'touch_session_presence',
         'test_play_key',
         'test_asc_key',
+        'test_amazon_key',
         'cancel_build',
         'verify_roku_key_again',
         'set_app_export_compliance',
         'set_app_beta_test_information',
         'set_app_beta_review_contact',
+        'publish_template_revision',
       ].includes(expected.id),
     );
 

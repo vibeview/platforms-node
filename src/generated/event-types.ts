@@ -41,6 +41,7 @@ export const EVENT_TYPES = {
   'submission.cancelled': { sent: true },
   'submission.failed': { sent: true },
   'submission.needs_action': { sent: true },
+  'submission.store_status_changed': { sent: true },
   'submission.succeeded': { sent: true },
   'template.created': { sent: true },
   'template.deleted': { sent: true },

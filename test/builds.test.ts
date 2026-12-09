@@ -19,7 +19,13 @@ const build: Build = {
   minutes_over_limit: 0,
   period: { start: 1764547200, end: 1767225600 },
   time_limit_s: 3000,
-  artifact: { filename: 'app-release.aab', size: 4, sha256: null, available: true },
+  artifact: {
+    filename: 'app-release.aab',
+    size: 4,
+    sha256: null,
+    available: true,
+    download_url: 'https://vibeview.io/api/v1/builds/Rb4kT9wQxZ/artifact',
+  },
   signing_credential: 'sgc_5d0c8e2f9a7b1346',
   submit: {
     track: 'internal',
@@ -28,6 +34,7 @@ const build: Build = {
     submission: 'sub_4k2m9q7x1d',
     store: 'play',
     asc_key: null,
+    amazon_key: null,
   },
   created: 1764072000,
   started: 1764072010,
@@ -355,5 +362,13 @@ describe('builds', () => {
       components['schemas']['BuildArtifact']['filename'] | null
     >();
     expectTypeOf<BuildArtifactDownload['contentType']>().toEqualTypeOf<string | null>();
+    expectTypeOf<BuildArtifact['download_url']>().toEqualTypeOf<string>();
+  });
+
+  it("downloads from the address a build's artifact names", async () => {
+    const api = await fakeApi([{ status: 200, raw: 'AAB!' }]);
+    const file = await testClient(api, { account: ORG }).client.builds.downloadArtifact(build.id);
+    expect(await new Response(file.body).text()).toBe('AAB!');
+    expect(api.seen[0]!.url.pathname).toBe(new URL(build.artifact!.download_url).pathname);
   });
 });

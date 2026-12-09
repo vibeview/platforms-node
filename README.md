@@ -76,8 +76,8 @@ for await (const each of vibeview.accounts.list({ limit: 100 })) {
 
 ## Acting in an account
 
-Calls under `/partners/{ptn}` (accounts, tokens, contract, shares, embed keys, events, webhook endpoints and
-deliveries, `partnerUsage`) take your partner key. Calls that act in
+Calls under `/partners/{ptn}` (accounts, tokens, contract, shares, embed keys, template revisions, events,
+webhook endpoints and deliveries, `partnerUsage`) take your partner key. Calls that act in
 one account (`sessions`, `devicePools`, `apps`, `usage`) need that account: with a partner key, name
 it with `withAccount` (sent as the `VibeView-Account` header); an access token is bound to
 its account already.
@@ -413,6 +413,28 @@ const report = await customer.appStoreKeys.check(asc.id);
 console.log(report.status, report.capabilities);
 ```
 
+Each account can also hold Amazon Appstore keys: the client ID and client secret of a security
+profile attached to the App Submission API in the Amazon Developer Console. Amazon checks them
+before they are saved (a sign-in for the App Submission API): credentials Amazon refuses are
+`422 store_key_invalid`, and when Amazon gives no usable answer nothing is saved and the upload
+is `503 store_unavailable` (retried, with the same `Idempotency-Key`). The client secret is
+write-only: it is never returned. Uploads count with the key checks toward the account's 10
+store calls a minute.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const amazon = await customer.amazonKeys.upload({
+  name: 'amazon',
+  client_id: process.env.AMAZON_CLIENT_ID!,
+  client_secret: process.env.AMAZON_CLIENT_SECRET!,
+});
+const checked = await customer.amazonKeys.check(amazon.id);
+console.log(amazon.client_id, checked.status);
+```
+
 ## Signing credentials
 
 Each account can hold its own Android upload keystores, for one of its apps or for every app of
@@ -553,10 +575,40 @@ await customer.buildVariables.del(file.id);
 console.log(page.data.map((v) => v.name));
 ```
 
+## Template revisions
+
+A release pipeline publishes a revision of one of your build templates with a publish key: a
+key that holds `templates:publish` and no other scope, with an IP allowlist of /16 or narrower
+networks (/32 for IPv6), called from one of its addresses. Keep it separate from the key that
+starts builds. Publishing
+the same manifest and archive again answers the same revision, so a retry is safe; builds name
+the revision by its `id`.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_PUBLISH_KEY });
+const revision = await vibeview.templates.revisions.publish('tpl_3f9a2c7d1e4b6a58', {
+  manifest: {
+    platforms: {
+      android: {
+        command: 'yarn install && yarn build:android',
+        artifact_path: 'android/app/build/outputs/bundle/release/app-release.aab',
+        distribution: 'production',
+      },
+    },
+    variables: ['BRAND_ID'],
+  },
+  source: await readFile('release.tar.gz'),
+});
+console.log(revision.id);
+```
+
 ## Builds
 
 Start a build of one of the account's own apps from a build template your organization
-shares with you (with `submit`, it is sent to Google Play or TestFlight once it succeeds), read the
+shares with you (with `submit`, it is sent to Google Play, the Amazon Appstore or TestFlight once it succeeds), read the
 account's builds, follow a build's log, download what it made and cancel one.
 
 ```ts
@@ -593,7 +645,9 @@ as well; its refusals (a missing store key, a test partner's track) come before 
 queued. For an iOS or Apple TV app, `submit` takes the TestFlight shape (`store: 'app_store'`,
 `asc_key`, `beta_groups`, `release_notes`, `uses_non_exempt_encryption`); creating the build never
 asks App Store Connect, so a TestFlight group problem shows up on the submission, not on the
-build create. A production build needs a keystore of the
+build create. For an Android app's `.apk`, `submit` may take the Amazon Appstore shape (`store:
+'amazon'`, `amazon_key`, `amazon_app_id`, `release_notes`); creating the build never asks Amazon.
+A production build needs a keystore of the
 account (`409 signing_not_ready`). A revision entry with `distribution: "simulator"` makes an
 app build of the app that sessions can run instead (the build's `app_build` once it succeeds,
 and an `app.uploaded` event); it needs no keystore and takes no `submit`. When no builder that can run it is online the API answers
@@ -681,7 +735,7 @@ starts it (refused, or cancelled while queued), which sends no `build.started`.
 
 ## Store submissions
 
-Send one of the account's builds to Google Play or TestFlight, then follow it.
+Send one of the account's builds to Google Play, the Amazon Appstore or TestFlight, then follow it.
 
 ```ts
 import { VibeView } from '@vibeview/platforms';
@@ -735,6 +789,33 @@ them): `apple_app_not_found` (create the app record in App Store Connect),
 `apple_agreement_required`, `store_key_invalid`, `export_compliance_required` and others. `submissions.list` takes `build` and
 `app`. Read the log again from the answer's `offset` while `status` is `queued` or `running`. A submission sends `submission.succeeded`,
 `submission.failed` or `submission.needs_action` when it reaches an outcome.
+
+An Android or Android TV `.apk` goes to the Amazon Appstore with `store: 'amazon'`:
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const amazon = await customer.submissions.create({
+  build: 'Fk2pW8nRtV',
+  store: 'amazon',
+  amazon_key: 'fire',
+  amazon_app_id: 'amzn1.devportal.mobileapp.0123456789abcdef0123456789abcdef',
+  release_notes: 'Faster search',
+});
+console.log(amazon.status, amazon.state, amazon.failure_reason);
+```
+
+`amazon_key` names the account's Amazon Appstore key (without it, its only key or the one named
+`amazon`); `amazon_app_id` is the app's App ID in the Amazon Developer Console, saved on the app
+so later submissions may leave it out; `release_notes` is required. The app must already exist in
+the Amazon Developer Console, the build must be an `.apk` of at most 300 MB, and the submission goes
+straight to Amazon's review: `succeeded` with `state` `amazon_review` means Amazon has it (Amazon
+reports nothing after that). Not for an account of a test partner (`403
+submission_not_allowed_on_test`). Its `track` reads `amazon`. A failure's `failure_reason`
+includes `amazon_app_not_found`, `amazon_edit_in_progress`, `amazon_binary_unsupported` and
+`amazon_review_in_progress` (`SUBMISSION_FAILURE_REASONS` lists them all).
 
 ### After a TestFlight upload
 
@@ -830,7 +911,7 @@ seconds: when `Retry-After` asks for longer, the call fails at once with that er
 Only a call that is safe to repeat is retried:
 
 - reads, deletes, `sessions.keepAlive`, `playKeys.check`, `appStoreKeys.check`,
-  `builds.cancel`, `testflight.setExportCompliance`, `testflight.setTestInformation` and
+  `amazonKeys.check`, `builds.cancel`, `testflight.setExportCompliance`, `testflight.setTestInformation` and
   `testflight.setReviewContact` (each sets the same values again);
 - `accounts.update`: sending the same change again leaves the account as it is and sends no
   second event. If another writer changed the account between two attempts, the retry writes
@@ -840,7 +921,7 @@ Only a call that is safe to repeat is retried:
 - the calls the API takes an `Idempotency-Key` on: `accounts.create`, `accounts.suspend`,
   `accounts.resume`, `accounts.addExtraMinutes`, `accounts.tokens.create`, `webhookEndpoints.recover`,
   `webhookDeliveries.retry`, `apps.register`, `apps.upload`, `apps.uploadBuild`, `sessions.create`, `sessions.start`,
-  `sessions.collab.update`, `playKeys.upload`, `appStoreKeys.upload`, `signingCredentials.upload`,
+  `sessions.collab.update`, `playKeys.upload`, `appStoreKeys.upload`, `amazonKeys.upload`, `signingCredentials.upload`,
   `signingCredentials.generate`, `buildVariables.set`, `buildVariables.upload`,
   `builds.createFromTemplate`, `builds.createFromSource`, `submissions.create`,
   `submissions.addTestflightGroups`, `testflight.createGroup`,

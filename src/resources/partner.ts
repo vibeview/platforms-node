@@ -1,3 +1,4 @@
+import { VibeViewError } from '../errors';
 import { OPERATIONS } from '../operations';
 import type { PagePromise } from '../pagination';
 import { ownTransport, type Transport } from '../transport';
@@ -14,6 +15,8 @@ import type {
   RequestOptions,
   Share,
   ShareListParams,
+  TemplateRevision,
+  TemplateRevisionPublishParams,
   UsageList,
   WebhookDelivery,
   WebhookDeliveryDetail,
@@ -190,4 +193,71 @@ export class SharesResource {
   list(params?: ShareListParams, options?: RequestOptions): PagePromise<List<Share>> {
     return this.#t.list(OPERATIONS.list_shares, { query: params, options });
   }
+}
+
+/** How long a revision's publish may take by default (an archive is up to 500 MB). */
+const PUBLISH_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** The revisions of your organization's build templates. */
+export class TemplateRevisionsResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /**
+   * Publishes a revision of the template (`POST /partners/{ptn}/templates/{tpl}/revisions`):
+   * a partner key with the `templates:publish` scope, from one of its allowed IP ranges, so
+   * a release pipeline can publish without a person. Answers the revision (`201`); the same
+   * manifest and archive published again answer the existing revision (`200`), so a retry is
+   * safe. Accounts build on a revision by its id.
+   */
+  publish(
+    template: string,
+    params: TemplateRevisionPublishParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<TemplateRevision>> {
+    const form = revisionForm(params);
+    if (form instanceof VibeViewError) return Promise.reject(form);
+    return this.#t.request(OPERATIONS.publish_template_revision, {
+      path: { tpl: template },
+      form,
+      options: { ...options, timeoutMs: options?.timeoutMs ?? PUBLISH_TIMEOUT_MS },
+    });
+  }
+}
+
+/** Your organization's build templates. */
+export class TemplatesResource {
+  /** Their revisions. */
+  readonly revisions: TemplateRevisionsResource;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.revisions = new TemplateRevisionsResource(transport);
+  }
+}
+
+/** The form of a revision's publish, or the error a bad option is. */
+function revisionForm(params: TemplateRevisionPublishParams): FormData | VibeViewError {
+  const manifest = params?.manifest;
+  let text: string;
+  if (typeof manifest === 'string') text = manifest;
+  else if (manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest))
+    text = JSON.stringify(manifest);
+  else return new VibeViewError('The manifest option must be an object or its JSON text.');
+  const file = params.source;
+  let blob: Blob;
+  if (typeof Blob !== 'undefined' && file instanceof Blob) blob = file;
+  else if (file instanceof Uint8Array) blob = new Blob([file]);
+  else return new VibeViewError('The source option must be a Blob or a Uint8Array.');
+  const own = (file as { name?: unknown }).name;
+  const filename =
+    params.filename ?? (typeof own === 'string' && own !== '' ? own : 'source.tar.gz');
+  const form = new FormData();
+  form.append('manifest', text);
+  form.append('source', blob, filename);
+  return form;
 }
