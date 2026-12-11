@@ -7,6 +7,15 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-11
+
+### Added
+
+- `xcode` on `builds.createFromSource` and in a template's iOS or Apple TV entry also takes a
+  major version alone (for example `"27"`), the newest Xcode of that major offered; a build that
+  asks for a version no longer offered that has a replacement builds with the replacement, and
+  its log's first line says so.
+
 ## [0.18.0] - 2026-12-09
 
 ### Added

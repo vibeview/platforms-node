@@ -2721,7 +2721,7 @@
                 "type": "null"
               }
             ],
-            "description": "iOS and Apple TV apps only: the Xcode version to build with, one cloud builds offer (for example \"26.5\"); default the builders' own. Another version, or `xcode` for an Android app, is 422 `invalid_request` (`field` `xcode`).",
+            "description": "iOS and Apple TV apps only: the Xcode version to build with, one cloud builds offer (for example \"26.5\"), or a major version alone (for example \"27\") for the newest one offered; default the builders' own. A version no longer offered, whose replacement is offered, builds with that replacement, and the build's log starts with a line that says so. Another version, or `xcode` for an Android app, is 422 `invalid_request` (`field` `xcode`).",
             "title": "Xcode"
           }
         },
