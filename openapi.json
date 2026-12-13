@@ -4492,6 +4492,11 @@
             "status": 409
           },
           {
+            "code": "oidc_unavailable",
+            "meaning": "GitHub's signing keys cannot be reached right now; retry after `Retry-After`.",
+            "status": 503
+          },
+          {
             "code": "organization_header_not_allowed",
             "meaning": "A partner credential names an account with `VibeView-Account`, never `VibeView-Organization`.",
             "status": 400
@@ -4680,6 +4685,11 @@
             "code": "tool_refused",
             "meaning": "The agent tool is not one this session may run (422), or this session's device cannot run agent tools (409).",
             "status": null
+          },
+          {
+            "code": "trusted_publisher_not_matched",
+            "meaning": "The OIDC token could not be verified, was already used, or matches no trusted publisher of the template; `message` says which, with the token's own claims.",
+            "status": 401
           },
           {
             "code": "tv_launch_blocked",

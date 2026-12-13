@@ -7,6 +7,16 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
+### Added
+
+- Two error codes in `ERROR_CODES`, for publishing templates from GitHub Actions without a
+  stored key: `trusted_publisher_not_matched` (401: a GitHub Actions token was not accepted
+  for a publish credential; `message` says why, with the token's repository, workflow, ref
+  and environment) and `oidc_unavailable` (503: GitHub's signing keys cannot be reached right
+  now; retry after `Retry-After`).
+
 ## [0.23.0] - 2026-12-13
 
 ### Added

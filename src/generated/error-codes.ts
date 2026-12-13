@@ -215,6 +215,10 @@ export const ERROR_CODES = {
     meaning:
       'The delivery cannot be retried now; `reason` says why (`pending`, `endpoint_disabled`).',
   },
+  oidc_unavailable: {
+    status: 503,
+    meaning: "GitHub's signing keys cannot be reached right now; retry after `Retry-After`.",
+  },
   organization_header_not_allowed: {
     status: 400,
     meaning:
@@ -358,6 +362,11 @@ export const ERROR_CODES = {
     status: null,
     meaning:
       "The agent tool is not one this session may run (422), or this session's device cannot run agent tools (409).",
+  },
+  trusted_publisher_not_matched: {
+    status: 401,
+    meaning:
+      "The OIDC token could not be verified, was already used, or matches no trusted publisher of the template; `message` says which, with the token's own claims.",
   },
   tv_launch_blocked: {
     status: 403,
