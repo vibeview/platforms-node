@@ -7,6 +7,24 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-13
+
+### Added
+
+- Credit notes on invoices: `Invoice.credit_notes` lists the credit notes issued on an invoice
+  (`id`, `number`, `issued`, `subtotal_minor`, `tax_minor`, `total_minor`, `status` `issued` or
+  `void`, `pdf_url`, `memo`), and `Invoice.amount_credited_minor` adds up the issued ones. The
+  credit note's PDF link is time-limited like the invoice's: read the invoice again for a
+  current one.
+- Event type `invoice.credited`: a credit note was issued on one of your invoices; `data.object`
+  is the invoice as `invoices.retrieve` returns it. An open invoice credited down to nothing left
+  to pay is paid: `invoice.paid` follows.
+
+### Changed
+
+- `Invoice.amount_remaining_minor` also goes down when a credit note is issued on an unpaid
+  invoice; `Invoice.amount_due_minor` still does not change after the invoice is issued.
+
 ## [0.22.0] - 2026-12-13
 
 ### Added

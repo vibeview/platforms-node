@@ -5064,6 +5064,10 @@
           },
           {
             "sent": true,
+            "type": "invoice.credited"
+          },
+          {
+            "sent": true,
             "type": "invoice.finalized"
           },
           {
@@ -5367,6 +5371,12 @@
       "Invoice": {
         "description": "An issued invoice for one calendar month. Its lines and subtotal never change once\nissued. The number, links, due date, tax and total come from the issued invoice.",
         "properties": {
+          "amount_credited_minor": {
+            "default": 0,
+            "description": "What the invoice's issued credit notes credit, tax included, in the currency's minor unit, cents (100 is 1.00); 0 when it has none. A void credit note does not count.",
+            "title": "Amount Credited Minor",
+            "type": "integer"
+          },
           "amount_due_minor": {
             "anyOf": [
               {
@@ -5376,7 +5386,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the invoice asked to be paid when it was issued: the total less any credit applied, in the currency's minor unit, cents (100 is 1.00). It does not go down when the invoice is paid: `status` and `paid` say that.",
+            "description": "What the invoice asked to be paid when it was issued: the total less any credit applied, in the currency's minor unit, cents (100 is 1.00). It does not go down when the invoice is paid or credited: `status`, `paid`, `amount_remaining_minor` and `amount_credited_minor` say that.",
             "title": "Amount Due Minor"
           },
           "amount_remaining_minor": {
@@ -5388,7 +5398,7 @@
                 "type": "null"
               }
             ],
-            "description": "What is still to pay, in the currency's minor unit, cents (100 is 1.00): it goes down as payments arrive (a bank transfer can pay part of an invoice) and is 0 once it is paid.",
+            "description": "What is still to pay, in the currency's minor unit, cents (100 is 1.00): it goes down as payments arrive (a bank transfer can pay part of an invoice) and as credit notes are issued, and is 0 once it is paid. An open invoice credited down to 0 is `paid`.",
             "title": "Amount Remaining Minor"
           },
           "carried_micro": {
@@ -5400,6 +5410,14 @@
             "description": "When its lines were fixed, unix seconds.",
             "title": "Created",
             "type": "integer"
+          },
+          "credit_notes": {
+            "description": "The credit notes issued on this invoice, oldest first, void ones included.",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceCreditNote"
+            },
+            "title": "Credit Notes",
+            "type": "array"
           },
           "currency": {
             "description": "The currency of every amount here: `usd` or `eur` today; new values may be added.",
@@ -5600,6 +5618,122 @@
         "description": "An invoice's usage per account, CSV text with one header row: `account`, `unit` (as on\nthe invoice's usage lines: `storage_byte_days` for storage), `price_key`, `first_day`,\n`last_day` (UTC calendar dates, inclusive), `quantity` (in `unit`), `unit_amount_micro`,\n`amount_micro` (millionths of the currency). The rows of one price key and unit amount add\nup to that usage line's `amount_micro`.",
         "title": "InvoiceAccountsCsv",
         "type": "string"
+      },
+      "InvoiceCreditNote": {
+        "description": "A credit note issued on an invoice: it lowers what the invoice asks for (or, once the\ninvoice is paid, returns that part of the money). The invoice itself never changes.",
+        "properties": {
+          "id": {
+            "description": "The credit note's id (`ccn_...`).",
+            "title": "Id",
+            "type": "string"
+          },
+          "issued": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was issued, unix seconds.",
+            "title": "Issued"
+          },
+          "memo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The note printed on the credit note, if any.",
+            "title": "Memo"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The credit note number printed on it.",
+            "title": "Number"
+          },
+          "pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The credit note as a PDF. The link is time-limited: read the invoice again for a current one.",
+            "title": "Pdf Url"
+          },
+          "status": {
+            "description": "`issued`, or `void` (cancelled: it no longer credits the invoice).",
+            "enum": [
+              "issued",
+              "void"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subtotal_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it credits before tax, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Subtotal Minor"
+          },
+          "tax_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tax it credits, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Tax Minor"
+          },
+          "total_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it credits including tax, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Total Minor"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "issued",
+          "subtotal_minor",
+          "tax_minor",
+          "total_minor",
+          "status",
+          "pdf_url",
+          "memo"
+        ],
+        "title": "InvoiceCreditNote",
+        "type": "object"
       },
       "InvoiceLine": {
         "description": "One line of an invoice. `amount_minor` is `amount_micro` in cents, rounded once, half\nup (away from zero); the invoice's `subtotal_minor` is its lines' `amount_minor` summed.\n`amount_micro` is never `quantity` times `unit_amount_micro`: a fee is prorated by days,\nusage is priced per run of days at one unit amount.",

@@ -25,6 +25,7 @@ export const EVENT_TYPES = {
   'embed_key.secret_revealed': { sent: true },
   'embed_key.secret_rotated': { sent: true },
   'embed_key.updated': { sent: true },
+  'invoice.credited': { sent: true },
   'invoice.finalized': { sent: true },
   'invoice.overdue': { sent: true },
   'invoice.paid': { sent: true },

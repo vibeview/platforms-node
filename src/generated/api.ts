@@ -3974,13 +3974,19 @@ export interface components {
      */
     Invoice: {
       /**
+       * Amount Credited Minor
+       * @description What the invoice's issued credit notes credit, tax included, in the currency's minor unit, cents (100 is 1.00); 0 when it has none. A void credit note does not count.
+       * @default 0
+       */
+      amount_credited_minor?: number;
+      /**
        * Amount Due Minor
-       * @description What the invoice asked to be paid when it was issued: the total less any credit applied, in the currency's minor unit, cents (100 is 1.00). It does not go down when the invoice is paid: `status` and `paid` say that.
+       * @description What the invoice asked to be paid when it was issued: the total less any credit applied, in the currency's minor unit, cents (100 is 1.00). It does not go down when the invoice is paid or credited: `status`, `paid`, `amount_remaining_minor` and `amount_credited_minor` say that.
        */
       amount_due_minor: number | null;
       /**
        * Amount Remaining Minor
-       * @description What is still to pay, in the currency's minor unit, cents (100 is 1.00): it goes down as payments arrive (a bank transfer can pay part of an invoice) and is 0 once it is paid.
+       * @description What is still to pay, in the currency's minor unit, cents (100 is 1.00): it goes down as payments arrive (a bank transfer can pay part of an invoice) and as credit notes are issued, and is 0 once it is paid. An open invoice credited down to 0 is `paid`.
        */
       amount_remaining_minor: number | null;
       /**
@@ -3993,6 +3999,11 @@ export interface components {
        * @description When its lines were fixed, unix seconds.
        */
       created: number;
+      /**
+       * Credit Notes
+       * @description The credit notes issued on this invoice, oldest first, void ones included.
+       */
+      credit_notes?: components['schemas']['InvoiceCreditNote'][];
       /**
        * Currency
        * @description The currency of every amount here: `usd` or `eur` today; new values may be added.
@@ -4095,6 +4106,59 @@ export interface components {
      *     up to that usage line's `amount_micro`.
      */
     InvoiceAccountsCsv: string;
+    /**
+     * InvoiceCreditNote
+     * @description A credit note issued on an invoice: it lowers what the invoice asks for (or, once the
+     *     invoice is paid, returns that part of the money). The invoice itself never changes.
+     */
+    InvoiceCreditNote: {
+      /**
+       * Id
+       * @description The credit note's id (`ccn_...`).
+       */
+      id: string;
+      /**
+       * Issued
+       * @description When it was issued, unix seconds.
+       */
+      issued: number | null;
+      /**
+       * Memo
+       * @description The note printed on the credit note, if any.
+       */
+      memo: string | null;
+      /**
+       * Number
+       * @description The credit note number printed on it.
+       */
+      number: string | null;
+      /**
+       * Pdf Url
+       * @description The credit note as a PDF. The link is time-limited: read the invoice again for a current one.
+       */
+      pdf_url: string | null;
+      /**
+       * Status
+       * @description `issued`, or `void` (cancelled: it no longer credits the invoice).
+       * @enum {string}
+       */
+      status: 'issued' | 'void';
+      /**
+       * Subtotal Minor
+       * @description What it credits before tax, in the currency's minor unit, cents (100 is 1.00).
+       */
+      subtotal_minor: number | null;
+      /**
+       * Tax Minor
+       * @description The tax it credits, in the currency's minor unit, cents (100 is 1.00).
+       */
+      tax_minor: number | null;
+      /**
+       * Total Minor
+       * @description What it credits including tax, in the currency's minor unit, cents (100 is 1.00).
+       */
+      total_minor: number | null;
+    };
     /**
      * InvoiceLine
      * @description One line of an invoice. `amount_minor` is `amount_micro` in cents, rounded once, half
