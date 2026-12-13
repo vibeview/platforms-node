@@ -75,8 +75,11 @@ export interface List<T> {
 /** The partner a credential belongs to (its id, name, environment and, for a token, account). */
 export type Partner = Schema<'PartnerOut'>;
 
-/** Your contract: limits, prices, capabilities and API version. */
+/** Your contract: limits, currency, prices, fees, capabilities and API version. */
 export type Contract = Schema<'ContractOut'>;
+
+/** A fixed monthly fee of your contract, in the contract's currency. */
+export type ContractFee = Schema<'ContractFee'>;
 
 /** An account. */
 export type Account = Schema<'AccountOut'>;

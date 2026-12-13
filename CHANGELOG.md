@@ -7,6 +7,17 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-12
+
+### Added
+
+- `currency` on the contract (`contract.retrieve()`): the currency of every price and fee of your
+  contract, a string: `usd` or `eur` today; new values may be added.
+- `fees` on the contract: your contract's fixed monthly fees, each with a `key`, a `label` and an
+  `amount_micro` (millionths of the contract's currency per month); empty when it has none.
+- A usage record's `price.currency` is the currency of the contract in force that day, and may now
+  be `eur`: it is typed as a string, since new values may be added.
+
 ## [0.19.0] - 2026-12-11
 
 ### Added

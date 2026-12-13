@@ -3414,6 +3414,27 @@ export interface components {
       /** Session */
       session: string;
     };
+    /**
+     * ContractFee
+     * @description A fixed monthly fee of your contract.
+     */
+    ContractFee: {
+      /**
+       * Amount Micro
+       * @description The fee per month, in millionths of the contract's currency (1,000,000 is 1.00).
+       */
+      amount_micro: number;
+      /**
+       * Key
+       * @description The fee's name in your contract, the same from one contract change to the next.
+       */
+      key: string;
+      /**
+       * Label
+       * @description The fee's name as shown to you.
+       */
+      label: string;
+    };
     /** ContractOut */
     ContractOut: {
       account_defaults: components['schemas']['Limits'];
@@ -3427,6 +3448,11 @@ export interface components {
       /** Capabilities */
       capabilities: string[];
       caps: components['schemas']['Caps'];
+      /**
+       * Currency
+       * @description The currency of every price and fee of the contract: `usd` or `eur` today; new values may be added.
+       */
+      currency: string;
       /** Embed Domains */
       embed_domains: number | 'unlimited';
       /**
@@ -3434,6 +3460,11 @@ export interface components {
        * @enum {string}
        */
       environment: 'live' | 'test';
+      /**
+       * Fees
+       * @description Fixed monthly fees of the contract, in its currency; empty when it has none.
+       */
+      fees: components['schemas']['ContractFee'][];
       /** Max Accounts */
       max_accounts: number;
       /**
@@ -3447,7 +3478,7 @@ export interface components {
       partner: string;
       /**
        * Prices
-       * @description Unit price per billing unit, in whole micro-USD (1,000,000 = $1.00). Keys: `streaming_minute` (per minute of streaming), `build_minute` (per build minute on the Linux builders), `build_minute_over_limit` (an extra charge per build minute past an account's monthly limit and the period's extra build minutes, on top of `build_minute`), `build_minute_mac` and `build_minute_mac_over_limit` (the same two for minutes on the Mac builders), `storage_gb_month` (per GB-month: the daily peak storage averaged over the month, 1 GB = 10^9 bytes). Only the keys your contract sets appear; new keys may be added.
+       * @description Unit price per billing unit, in whole millionths of the contract's currency (1,000,000 is 1.00). Keys: `streaming_minute` (per minute of streaming), `build_minute` (per build minute on the Linux builders), `build_minute_over_limit` (an extra charge per build minute past an account's monthly limit and the period's extra build minutes, on top of `build_minute`), `build_minute_mac` and `build_minute_mac_over_limit` (the same two for minutes on the Mac builders), `storage_gb_month` (per GB-month: the daily peak storage averaged over the month, 1 GB = 10^9 bytes). Only the keys your contract sets appear; new keys may be added.
        */
       prices: {
         [key: string]: number;
@@ -5556,17 +5587,17 @@ export interface components {
      * @description The unit price of the contract in force at the end of the record's day, for the
      *     unit's price key (`streaming_minute`, `build_minute`, `build_minute_over_limit`,
      *     `build_minute_mac`, `build_minute_mac_over_limit`, `storage_gb_month`), in whole
-     *     micro-dollars (1,000,000 = $1.00). Never an amount: a month's amount is computed from
-     *     the month's records and their prices.
+     *     millionths of the contract's currency, which this object's currency names (1,000,000
+     *     is 1.00). Never an amount: a month's amount is computed from the month's records and
+     *     their prices.
      */
     UsagePrice: {
       /**
        * Currency
+       * @description The contract's currency: `usd` or `eur` today; new values may be added.
        * @default usd
-       * @constant
-       * @enum {string}
        */
-      currency?: 'usd';
+      currency?: string;
       /** Key */
       key: string;
       /** Unit Amount Micro */

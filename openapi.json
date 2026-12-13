@@ -3690,6 +3690,33 @@
         "title": "CollabStatusOut",
         "type": "object"
       },
+      "ContractFee": {
+        "description": "A fixed monthly fee of your contract.",
+        "properties": {
+          "amount_micro": {
+            "description": "The fee per month, in millionths of the contract's currency (1,000,000 is 1.00).",
+            "title": "Amount Micro",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The fee's name in your contract, the same from one contract change to the next.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "The fee's name as shown to you.",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "amount_micro"
+        ],
+        "title": "ContractFee",
+        "type": "object"
+      },
       "ContractOut": {
         "properties": {
           "account_defaults": {
@@ -3720,6 +3747,11 @@
           "caps": {
             "$ref": "#/components/schemas/Caps"
           },
+          "currency": {
+            "description": "The currency of every price and fee of the contract: `usd` or `eur` today; new values may be added.",
+            "title": "Currency",
+            "type": "string"
+          },
           "embed_domains": {
             "anyOf": [
               {
@@ -3743,6 +3775,14 @@
             "title": "Environment",
             "type": "string"
           },
+          "fees": {
+            "description": "Fixed monthly fees of the contract, in its currency; empty when it has none.",
+            "items": {
+              "$ref": "#/components/schemas/ContractFee"
+            },
+            "title": "Fees",
+            "type": "array"
+          },
           "max_accounts": {
             "title": "Max Accounts",
             "type": "integer"
@@ -3764,7 +3804,7 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "description": "Unit price per billing unit, in whole micro-USD (1,000,000 = $1.00). Keys: `streaming_minute` (per minute of streaming), `build_minute` (per build minute on the Linux builders), `build_minute_over_limit` (an extra charge per build minute past an account's monthly limit and the period's extra build minutes, on top of `build_minute`), `build_minute_mac` and `build_minute_mac_over_limit` (the same two for minutes on the Mac builders), `storage_gb_month` (per GB-month: the daily peak storage averaged over the month, 1 GB = 10^9 bytes). Only the keys your contract sets appear; new keys may be added.",
+            "description": "Unit price per billing unit, in whole millionths of the contract's currency (1,000,000 is 1.00). Keys: `streaming_minute` (per minute of streaming), `build_minute` (per build minute on the Linux builders), `build_minute_over_limit` (an extra charge per build minute past an account's monthly limit and the period's extra build minutes, on top of `build_minute`), `build_minute_mac` and `build_minute_mac_over_limit` (the same two for minutes on the Mac builders), `storage_gb_month` (per GB-month: the daily peak storage averaged over the month, 1 GB = 10^9 bytes). Only the keys your contract sets appear; new keys may be added.",
             "title": "Prices",
             "type": "object"
           },
@@ -3801,8 +3841,10 @@
           "queue_priority",
           "embed_domains",
           "rate_limits",
+          "currency",
           "prices",
-          "usage_thresholds"
+          "usage_thresholds",
+          "fees"
         ],
         "title": "ContractOut",
         "type": "object"
@@ -8850,14 +8892,11 @@
         "type": "object"
       },
       "UsagePrice": {
-        "description": "The unit price of the contract in force at the end of the record's day, for the\nunit's price key (`streaming_minute`, `build_minute`, `build_minute_over_limit`,\n`build_minute_mac`, `build_minute_mac_over_limit`, `storage_gb_month`), in whole\nmicro-dollars (1,000,000 = $1.00). Never an amount: a month's amount is computed from\nthe month's records and their prices.",
+        "description": "The unit price of the contract in force at the end of the record's day, for the\nunit's price key (`streaming_minute`, `build_minute`, `build_minute_over_limit`,\n`build_minute_mac`, `build_minute_mac_over_limit`, `storage_gb_month`), in whole\nmillionths of the contract's currency, which this object's currency names (1,000,000\nis 1.00). Never an amount: a month's amount is computed from the month's records and\ntheir prices.",
         "properties": {
           "currency": {
-            "const": "usd",
             "default": "usd",
-            "enum": [
-              "usd"
-            ],
+            "description": "The contract's currency: `usd` or `eur` today; new values may be added.",
             "title": "Currency",
             "type": "string"
           },

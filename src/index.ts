@@ -100,6 +100,7 @@ export type {
   CollabStatus,
   CollabUpdateParams,
   Contract,
+  ContractFee,
   Device,
   Event,
   EventListParams,
