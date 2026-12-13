@@ -3975,12 +3975,17 @@ export interface components {
     Invoice: {
       /**
        * Amount Due Minor
-       * @description What is still to pay, in the currency's minor unit, cents (100 is 1.00).
+       * @description What the invoice asked to be paid when it was issued: the total less any credit applied, in the currency's minor unit, cents (100 is 1.00). It does not go down when the invoice is paid: `status` and `paid` say that.
        */
       amount_due_minor: number | null;
       /**
+       * Amount Remaining Minor
+       * @description What is still to pay, in the currency's minor unit, cents (100 is 1.00): it goes down as payments arrive (a bank transfer can pay part of an invoice) and is 0 once it is paid.
+       */
+      amount_remaining_minor: number | null;
+      /**
        * Carried Micro
-       * @description 0, or the credit (negative, in whole millionths of the currency (1,000,000 is 1.00)) the `carry` line moved to the next month's invoice.
+       * @description 0, or what the `carry` line moved to the next month's invoice, in whole millionths of the currency (1,000,000 is 1.00): negative for a credit (the lines added up to less than zero), positive for a charge (they added up to less than the minimum invoice amount); either way the invoice's total is 0 and the amount appears on the next invoice. If invoicing ends before a next invoice, a carried credit is settled with you directly and a carried charge is not billed.
        */
       carried_micro: number;
       /**
@@ -3999,6 +4004,11 @@ export interface components {
        */
       due_date: string | null;
       /**
+       * Finalized
+       * @description When the invoice was issued (its number and total fixed), unix seconds.
+       */
+      finalized: number | null;
+      /**
        * First Day
        * Format: date
        * @description The month's first day, a UTC calendar date, inclusive.
@@ -4006,7 +4016,7 @@ export interface components {
       first_day: string;
       /**
        * Hosted Invoice Url
-       * @description A page where the invoice can be read and paid.
+       * @description A page where the invoice can be read and paid. The link is time-limited: read the invoice again for a current one.
        */
       hosted_invoice_url: string | null;
       /**
@@ -4016,7 +4026,7 @@ export interface components {
       id: string;
       /**
        * Invoice Pdf Url
-       * @description The invoice as a PDF.
+       * @description The invoice as a PDF. The link is time-limited: read the invoice again for a current one.
        */
       invoice_pdf_url: string | null;
       /**
@@ -4045,6 +4055,11 @@ export interface components {
        */
       object?: 'invoice';
       /**
+       * Paid
+       * @description When it was paid, unix seconds; null until then.
+       */
+      paid: number | null;
+      /**
        * Status
        * @description `open` (issued, not paid yet), `paid`, `void` or `uncollectible`.
        * @enum {string}
@@ -4065,6 +4080,11 @@ export interface components {
        * @description The invoice's total after tax, in the currency's minor unit, cents (100 is 1.00).
        */
       total_minor: number | null;
+      /**
+       * Voided
+       * @description When it was voided, unix seconds; null unless `void`.
+       */
+      voided: number | null;
     };
     /**
      * InvoiceAccountsCsv
@@ -4085,7 +4105,7 @@ export interface components {
     InvoiceLine: {
       /**
        * Amount Micro
-       * @description The line's amount, in whole millionths of the currency (1,000,000 is 1.00); negative for a credit.
+       * @description The line's amount, in whole millionths of the currency (1,000,000 is 1.00); negative for a credit, or for a `carry` line that moves a charge to the next invoice.
        */
       amount_micro: number;
       /**
@@ -4130,7 +4150,7 @@ export interface components {
       quantity: number;
       /**
        * Source
-       * @description `fee` (a fixed fee of the contract), `usage`, `adjustment` (a credit or charge VibeView added) or `carry` (`Carried to next month`: when the lines add up to less than zero, this line brings the total to zero and the credit appears on the next invoice); new values may be added.
+       * @description `fee` (a fixed fee of the contract), `usage`, `adjustment` (a credit or charge VibeView added) or `carry` (it brings the total to zero and moves the rest to the next invoice: `Carried to next month` when the lines add up to less than zero, a credit; `Carried to next month (below the minimum invoice amount)` when they add up to more than zero but less than the minimum invoice amount, 0.50 in the invoice's currency, a charge); new values may be added.
        */
       source: string;
       /**

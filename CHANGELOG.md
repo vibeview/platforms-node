@@ -7,6 +7,31 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-13
+
+### Added
+
+- Invoices are issued: `invoices.list()` and `invoices.retrieve(invoice)` now return your
+  monthly invoices once they are issued, with `number`, `hosted_invoice_url` (a page where the
+  invoice can be read and paid), `invoice_pdf_url`, `due_date`, `tax_minor`, `total_minor` and
+  `amount_due_minor` filled, and the new nullable members `finalized`, `paid` and `voided`
+  (unix seconds) and `amount_remaining_minor` (what is still to pay; a bank transfer can pay
+  part of an invoice). The hosted and PDF links are time-limited: read the invoice again for
+  current ones.
+- Event types `invoice.finalized` (an invoice was issued), `invoice.paid` and
+  `invoice.overdue` (past its due date and not paid). Each event's `data.object` is the
+  invoice as `invoices.retrieve` returns it. An invoice with nothing to pay is issued already
+  paid: `invoice.finalized` then `invoice.paid`.
+
+### Changed
+
+- `Invoice.amount_due_minor` is described as what the invoice asked to be paid when it was
+  issued; it does not go down when the invoice is paid.
+- An invoice's `carried_micro` can now be positive: a month whose lines add up to more than
+  zero but less than the minimum invoice amount (0.50 in the invoice's currency) is brought to
+  zero by a `carry` line (its `amount_micro` negative), and the charge appears on the next
+  invoice. Negative is still a credit carried to the next invoice.
+
 ## [0.21.0] - 2026-12-12
 
 ### Added
