@@ -215,6 +215,30 @@ export type UsageRecord = Schema<'UsageRecord'>;
 export type UsageList = Schema<'UsageList'>;
 export type UsageListParams = Query<'list_account_usage'>;
 export type PartnerUsageListParams = Query<'list_partner_usage'>;
+/** The month so far: usage per unit and the contract's fees (`partnerUsage.summary`). */
+export type UsageSummary = Schema<'UsageSummary'>;
+/** One usage unit's month in a summary: its quantity and amount over every account. */
+export type UsageSummaryUnit = Schema<'UsageSummaryUnit'>;
+/** One fixed fee of the contract in a summary, for the days of the month so far. */
+export type UsageSummaryFee = Schema<'UsageSummaryFee'>;
+export type UsageSummaryParams = Query<'get_partner_usage_summary'>;
+/** An issued invoice: its month, status, currency, lines and totals. */
+export type Invoice = Schema<'Invoice'>;
+/** One line of an invoice. */
+export type InvoiceLine = Schema<'InvoiceLine'>;
+export type InvoiceListParams = Query<'list_partner_invoices'>;
+/**
+ * An invoice's usage per account as it downloads (`invoices.accountsCsv`): CSV text with one
+ * header row (`account`, `unit`, `price_key`, `first_day`, `last_day`, `quantity`,
+ * `unit_amount_micro`, `amount_micro`); storage's `unit` is `storage_byte_days`. The body is a
+ * stream: read it once.
+ */
+export interface InvoiceAccountsCsv {
+  readonly body: ReadableStream<Uint8Array>;
+  /** The file name the API gave (`Content-Disposition`), or `null`. */
+  readonly filename: string | null;
+  readonly lastResponse: LastResponse;
+}
 
 /** A device a session can be started on (one offering of `devicePools.list`). */
 export type Device = Schema<'DeviceOut'>;

@@ -7,6 +7,27 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-12
+
+### Added
+
+- `partnerUsage.summary({ month })` (scope `billing:read`): the month so far, each usage unit's
+  `quantity` (a whole number of its `unit`: the usage unit, or `storage_byte_days` for storage,
+  each day's peak summed over the days), `unit_amounts_micro` and `amount_micro` over every
+  account, and your contract's fixed fees (`key`, `label`, days, `unit_amount_micro`) for the
+  days so far, in the contract's currency, before adjustments and rounding to cents; `estimate`
+  stays true until the month is closed. Types `UsageSummary`, `UsageSummaryUnit`,
+  `UsageSummaryFee`.
+- `invoices.list()`, `invoices.retrieve(invoice)` and `invoices.accountsCsv(invoice)` (scope
+  `billing:read`): your issued invoices (`open`, `paid`, `void`, `uncollectible`), newest month
+  first, each with its `month` (`YYYY-MM`), `first_day` and `last_day`, its lines (`quantity`
+  in the line's `unit`, `unit_amount_micro`, `amount_micro`, `amount_minor`; a `carry` line
+  brings a negative total to zero and the credit appears on the next invoice) and
+  `subtotal_minor`, `tax_minor`, `total_minor`, `amount_due_minor`, `carried_micro`, and an
+  invoice's usage per account as CSV (with `price_key` and `unit_amount_micro`). The list is
+  empty unless you are billed by invoice, and an invoice appears once it is issued.
+- The `billing:read` scope for a partner key, and the error code `invoice_not_found`.
+
 ## [0.20.0] - 2026-12-12
 
 ### Added

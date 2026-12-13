@@ -34,6 +34,7 @@ export class ContractResource extends VibeView {}
 export class PartnerResource extends VibeView {}
 export class EventsResource extends VibeView {}
 export class PartnerUsageResource extends VibeView {}
+export class InvoicesResource extends VibeView {}
 export class WebhookEndpointsResource extends VibeView {}
 export class SharesResource extends VibeView {}
 export class TemplatesResource extends VibeView {}

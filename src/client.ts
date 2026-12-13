@@ -21,6 +21,7 @@ import {
   EventsResource,
   PartnerResource,
   PartnerUsageResource,
+  InvoicesResource,
   WebhookDeliveriesResource,
   WebhookEndpointsResource,
   SharesResource,
@@ -161,6 +162,8 @@ export class VibeView {
   readonly contract: ContractResource;
   readonly events: EventsResource;
   readonly partnerUsage: PartnerUsageResource;
+  /** Your invoices (billed by invoice only). */
+  readonly invoices: InvoicesResource;
   readonly webhookEndpoints: WebhookEndpointsResource;
   /** The apps your organization shares with your partner. */
   readonly shares: SharesResource;
@@ -253,6 +256,7 @@ export class VibeView {
     this.contract = new ContractResource(this.#transport);
     this.events = new EventsResource(this.#transport);
     this.partnerUsage = new PartnerUsageResource(this.#transport);
+    this.invoices = new InvoicesResource(this.#transport);
     this.webhookEndpoints = new WebhookEndpointsResource(this.#transport);
     this.shares = new SharesResource(this.#transport);
     this.embedKeys = new EmbedKeysResource(this.#transport);

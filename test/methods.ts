@@ -22,6 +22,16 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
   ],
   revoke_access_token: ['accounts.tokens.revoke', (c) => c.accounts.tokens.revoke(ORG, 'atok_1')],
   list_partner_usage: ['partnerUsage.list', (c) => c.partnerUsage.list()],
+  get_partner_usage_summary: [
+    'partnerUsage.summary',
+    (c) => c.partnerUsage.summary({ month: '2026-10' }),
+  ],
+  list_partner_invoices: ['invoices.list', (c) => c.invoices.list()],
+  get_partner_invoice: ['invoices.retrieve', (c) => c.invoices.retrieve('cinv_1')],
+  get_partner_invoice_accounts_csv: [
+    'invoices.accountsCsv',
+    (c) => c.invoices.accountsCsv('cinv_1'),
+  ],
   list_partner_events: ['events.list', (c) => c.events.list()],
   list_webhook_endpoints: ['webhookEndpoints.list', (c) => c.webhookEndpoints.list()],
   get_webhook_endpoint: ['webhookEndpoints.retrieve', (c) => c.webhookEndpoints.retrieve('whe_1')],

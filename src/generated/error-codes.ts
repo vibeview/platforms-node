@@ -186,6 +186,10 @@ export const ERROR_CODES = {
     meaning:
       'The request failed validation; `field`, when there is a member to name, names the first offending one.',
   },
+  invoice_not_found: {
+    status: 404,
+    meaning: "The invoice does not exist or is not this partner's.",
+  },
   ip_not_allowed: {
     status: 403,
     meaning: "The key is limited to IP ranges that do not include this request's address.",

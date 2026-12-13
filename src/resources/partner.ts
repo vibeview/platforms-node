@@ -2,6 +2,7 @@ import { VibeViewError } from '../errors';
 import { OPERATIONS } from '../operations';
 import type { PagePromise } from '../pagination';
 import { ownTransport, type Transport } from '../transport';
+import { dispositionFilename } from './account-scoped';
 import type {
   APIResponse,
   EmbedKey,
@@ -10,6 +11,9 @@ import type {
   Contract,
   Event,
   EventListParams,
+  Invoice,
+  InvoiceAccountsCsv,
+  InvoiceListParams,
   List,
   PartnerUsageListParams,
   RequestOptions,
@@ -18,6 +22,8 @@ import type {
   TemplateRevision,
   TemplateRevisionPublishParams,
   UsageList,
+  UsageSummary,
+  UsageSummaryParams,
   WebhookDelivery,
   WebhookDeliveryDetail,
   WebhookDeliveryListParams,
@@ -91,6 +97,62 @@ export class PartnerUsageResource {
   /** Lists usage records, by day, account and unit. */
   list(params?: PartnerUsageListParams, options?: RequestOptions): PagePromise<UsageList> {
     return this.#t.list(OPERATIONS.list_partner_usage, { query: params, options });
+  }
+
+  /**
+   * The month so far (scope `billing:read`; `month` `YYYY-MM`, default the current month):
+   * each unit's quantity and amount over every account, and your contract's fixed fees for the
+   * days so far, in the contract's currency, before adjustments and rounding to cents.
+   * Storage's quantity is in `storage_byte_days` (each day's peak summed over the days).
+   * `estimate` stays true until the month is closed: a few days after it ends, once every
+   * account's usage for it is final.
+   */
+  summary(
+    params?: UsageSummaryParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<UsageSummary>> {
+    return this.#t.request(OPERATIONS.get_partner_usage_summary, { query: params, options });
+  }
+}
+
+/**
+ * Your issued invoices (scope `billing:read`): empty unless you are billed by invoice; an
+ * invoice appears once it is issued. Amounts are in millionths of the currency (`*_micro`) or
+ * cents (`*_minor`).
+ */
+export class InvoicesResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /** Lists your invoices, newest month first. */
+  list(params?: InvoiceListParams, options?: RequestOptions): PagePromise<List<Invoice>> {
+    return this.#t.list(OPERATIONS.list_partner_invoices, { query: params, options });
+  }
+
+  /** Reads one invoice: its `month`, `first_day`, `last_day`, status, lines and totals. */
+  retrieve(invoice: string, options?: RequestOptions): Promise<APIResponse<Invoice>> {
+    return this.#t.request(OPERATIONS.get_partner_invoice, { path: { cinv: invoice }, options });
+  }
+
+  /**
+   * Downloads the invoice's usage per account as CSV, a stream resolved as soon as the answer
+   * starts. The rows of one price key and unit amount add up to that usage line's
+   * `amount_micro`.
+   */
+  async accountsCsv(invoice: string, options?: RequestOptions): Promise<InvoiceAccountsCsv> {
+    const { body, meta } = await this.#t.stream(OPERATIONS.get_partner_invoice_accounts_csv, {
+      path: { cinv: invoice },
+      options,
+    });
+    return {
+      body,
+      filename: dispositionFilename(meta.headers['content-disposition']),
+      lastResponse: meta,
+    };
   }
 }
 

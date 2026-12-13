@@ -713,7 +713,7 @@ export class AmazonKeysResource {
 }
 
 /** The file name in a `Content-Disposition` header (its `filename*` UTF-8 form first). */
-function dispositionFilename(header: string | undefined): string | null {
+export function dispositionFilename(header: string | undefined): string | null {
   if (header === undefined) return null;
   const extended = /filename\*=UTF-8''([^;]+)/i.exec(header);
   if (extended?.[1] !== undefined) {

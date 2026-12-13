@@ -81,6 +81,20 @@ export const OPERATIONS = {
   list_partner_usage: op('list_partner_usage', 'GET', '/partners/{ptn}/usage', {
     paginated: true,
   }),
+  get_partner_usage_summary: op(
+    'get_partner_usage_summary',
+    'GET',
+    '/partners/{ptn}/usage/summary',
+  ),
+  list_partner_invoices: op('list_partner_invoices', 'GET', '/partners/{ptn}/invoices', {
+    paginated: true,
+  }),
+  get_partner_invoice: op('get_partner_invoice', 'GET', '/partners/{ptn}/invoices/{cinv}'),
+  get_partner_invoice_accounts_csv: op(
+    'get_partner_invoice_accounts_csv',
+    'GET',
+    '/partners/{ptn}/invoices/{cinv}/accounts.csv',
+  ),
   list_partner_events: op('list_partner_events', 'GET', '/partners/{ptn}/events', {
     paginated: true,
   }),

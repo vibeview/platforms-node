@@ -845,6 +845,71 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/partners/{ptn}/invoices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Partner Invoices
+     * @description Your issued invoices, newest month first. Empty unless you are billed by invoice; an
+     *     invoice appears here once it is issued.
+     */
+    get: operations['list_partner_invoices'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/partners/{ptn}/invoices/{cinv}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Partner Invoice
+     * @description One issued invoice: its month, status, currency, lines and totals.
+     */
+    get: operations['get_partner_invoice'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/partners/{ptn}/invoices/{cinv}/accounts.csv': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Partner Invoice Accounts Csv
+     * @description The invoice's usage per account: one row per account, usage unit and run of days at
+     *     one unit amount (``quantity`` in the usage unit, amounts in millionths of the currency).
+     *     The rows of one price key and unit amount add up to that usage line's ``amount_micro``.
+     *     The rows are read whole before the first byte is sent (the request's database session
+     *     may close before the body is written), then sent in chunks.
+     */
+    get: operations['get_partner_invoice_accounts_csv'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/partners/{ptn}/shares': {
     parameters: {
       query?: never;
@@ -908,6 +973,30 @@ export interface paths {
      *     never an amount. Read-only.
      */
     get: operations['list_partner_usage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/partners/{ptn}/usage/summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Partner Usage Summary
+     * @description The month so far (default the current month): each usage unit's quantity and amount
+     *     over every account, and the contract's fixed fees for the days of the month so far, in
+     *     the contract's currency, before adjustments and rounding to cents. ``estimate`` stays
+     *     true until the month is closed. Storage's quantity is its daily peaks summed over the days
+     *     (``storage_byte_days``, ``invoicing.lines.SUMMED_UNITS``), as on the invoice. Read-only.
+     */
+    get: operations['get_partner_usage_summary'];
     put?: never;
     post?: never;
     delete?: never;
@@ -3878,6 +3967,200 @@ export interface components {
        */
       streaming_minutes?: number;
     };
+    /**
+     * Invoice
+     * @description An issued invoice for one calendar month. Its lines and subtotal never change once
+     *     issued. The number, links, due date, tax and total come from the issued invoice.
+     */
+    Invoice: {
+      /**
+       * Amount Due Minor
+       * @description What is still to pay, in the currency's minor unit, cents (100 is 1.00).
+       */
+      amount_due_minor: number | null;
+      /**
+       * Carried Micro
+       * @description 0, or the credit (negative, in whole millionths of the currency (1,000,000 is 1.00)) the `carry` line moved to the next month's invoice.
+       */
+      carried_micro: number;
+      /**
+       * Created
+       * @description When its lines were fixed, unix seconds.
+       */
+      created: number;
+      /**
+       * Currency
+       * @description The currency of every amount here: `usd` or `eur` today; new values may be added.
+       */
+      currency: string;
+      /**
+       * Due Date
+       * @description The day payment is due, a UTC calendar date.
+       */
+      due_date: string | null;
+      /**
+       * First Day
+       * Format: date
+       * @description The month's first day, a UTC calendar date, inclusive.
+       */
+      first_day: string;
+      /**
+       * Hosted Invoice Url
+       * @description A page where the invoice can be read and paid.
+       */
+      hosted_invoice_url: string | null;
+      /**
+       * Id
+       * @description The invoice's id (`cinv_...`).
+       */
+      id: string;
+      /**
+       * Invoice Pdf Url
+       * @description The invoice as a PDF.
+       */
+      invoice_pdf_url: string | null;
+      /**
+       * Last Day
+       * Format: date
+       * @description The month's last day, a UTC calendar date, inclusive.
+       */
+      last_day: string;
+      /** Lines */
+      lines: components['schemas']['InvoiceLine'][];
+      /**
+       * Month
+       * @description The calendar month billed, YYYY-MM (UTC).
+       */
+      month: string;
+      /**
+       * Number
+       * @description The invoice number printed on it.
+       */
+      number: string | null;
+      /**
+       * Object
+       * @default invoice
+       * @constant
+       * @enum {string}
+       */
+      object?: 'invoice';
+      /**
+       * Status
+       * @description `open` (issued, not paid yet), `paid`, `void` or `uncollectible`.
+       * @enum {string}
+       */
+      status: 'open' | 'paid' | 'void' | 'uncollectible';
+      /**
+       * Subtotal Minor
+       * @description The lines' `amount_minor` summed, before tax, in the currency's minor unit, cents (100 is 1.00).
+       */
+      subtotal_minor: number;
+      /**
+       * Tax Minor
+       * @description The tax on the invoice, in the currency's minor unit, cents (100 is 1.00).
+       */
+      tax_minor: number | null;
+      /**
+       * Total Minor
+       * @description The invoice's total after tax, in the currency's minor unit, cents (100 is 1.00).
+       */
+      total_minor: number | null;
+    };
+    /**
+     * InvoiceAccountsCsv
+     * @description An invoice's usage per account, CSV text with one header row: `account`, `unit` (as on
+     *     the invoice's usage lines: `storage_byte_days` for storage), `price_key`, `first_day`,
+     *     `last_day` (UTC calendar dates, inclusive), `quantity` (in `unit`), `unit_amount_micro`,
+     *     `amount_micro` (millionths of the currency). The rows of one price key and unit amount add
+     *     up to that usage line's `amount_micro`.
+     */
+    InvoiceAccountsCsv: string;
+    /**
+     * InvoiceLine
+     * @description One line of an invoice. `amount_minor` is `amount_micro` in cents, rounded once, half
+     *     up (away from zero); the invoice's `subtotal_minor` is its lines' `amount_minor` summed.
+     *     `amount_micro` is never `quantity` times `unit_amount_micro`: a fee is prorated by days,
+     *     usage is priced per run of days at one unit amount.
+     */
+    InvoiceLine: {
+      /**
+       * Amount Micro
+       * @description The line's amount, in whole millionths of the currency (1,000,000 is 1.00); negative for a credit.
+       */
+      amount_micro: number;
+      /**
+       * Amount Minor
+       * @description `amount_micro` in the currency's minor unit, cents (100 is 1.00), rounded half up (away from zero).
+       */
+      amount_minor: number;
+      /**
+       * Billing Unit
+       * @description What `unit_amount_micro` is per: `minute`, `GB-month`, `month` (a fee) or `item`; new values may be added.
+       */
+      billing_unit: string;
+      /**
+       * Description
+       * @description A fee's label, the usage unit's label, or the adjustment's reason.
+       */
+      description: string;
+      /**
+       * First Day
+       * @description A fee's or usage line's first day, a UTC calendar date, inclusive; else null.
+       */
+      first_day?: string | null;
+      /**
+       * Key
+       * @description The fee's key, the usage price key, the adjustment's id, or `carried_to_next_month`.
+       */
+      key: string;
+      /**
+       * Last Day
+       * @description A fee's or usage line's last day, a UTC calendar date, inclusive; else null.
+       */
+      last_day?: string | null;
+      /**
+       * N
+       * @description The line's place on the invoice, from 1.
+       */
+      n: number;
+      /**
+       * Quantity
+       * @description A whole number of `unit`: the usage records summed (as a usage record's `quantity`), a fee's days, or 1 `item`. For storage (`storage_byte_days`) it is each day's peak stored bytes summed over the days (byte-days): divided by 1,000,000,000 and by the days in the month it is the GB-months the `GB-month` price applies to.
+       */
+      quantity: number;
+      /**
+       * Source
+       * @description `fee` (a fixed fee of the contract), `usage`, `adjustment` (a credit or charge VibeView added) or `carry` (`Carried to next month`: when the lines add up to less than zero, this line brings the total to zero and the credit appears on the next invoice); new values may be added.
+       */
+      source: string;
+      /**
+       * Unit
+       * @description What `quantity` counts: the usage unit (`streaming_seconds`, ..., `storage_byte_days`), `day` for a fee, or `item`; new values may be added.
+       */
+      unit: string;
+      /**
+       * Unit Amount Micro
+       * @description The price per `billing_unit`, in whole millionths of the currency (1,000,000 is 1.00).
+       */
+      unit_amount_micro: number;
+    };
+    /**
+     * InvoiceList
+     * @description A page of issued invoices, newest month first.
+     */
+    InvoiceList: {
+      /** Data */
+      data: components['schemas']['Invoice'][];
+      /** Has More */
+      has_more: boolean;
+      /**
+       * Object
+       * @default list
+       * @constant
+       * @enum {string}
+       */
+      object?: 'list';
+    };
     /** Limits */
     Limits: {
       /**
@@ -5632,6 +5915,151 @@ export interface components {
       quantity: number;
       /** Unit */
       unit: string;
+    };
+    /**
+     * UsageSummary
+     * @description The month so far: usage per unit and the contract's fees, in the contract's currency.
+     *     `estimate` is true until the month is closed (a few days after it ends, once every
+     *     account's usage records for it are final). The amounts are before adjustments and before
+     *     rounding to cents: an invoice for the month may differ.
+     */
+    UsageSummary: {
+      /**
+       * Amount Micro
+       * @description The units' and fees' amounts summed, in whole millionths of the currency (1,000,000 is 1.00), before adjustments and rounding to cents.
+       */
+      amount_micro: number;
+      /**
+       * Currency
+       * @description The currency of every amount here: `usd` or `eur` today; new values may be added.
+       */
+      currency: string;
+      /**
+       * Estimate
+       * @description True until the month is closed: a few days after it ends, once every account's usage records for it are final.
+       */
+      estimate: boolean;
+      /** Fees */
+      fees: components['schemas']['UsageSummaryFee'][];
+      /**
+       * Month
+       * @description The calendar month, YYYY-MM (UTC).
+       */
+      month: string;
+      /**
+       * Object
+       * @default usage_summary
+       * @constant
+       * @enum {string}
+       */
+      object?: 'usage_summary';
+      /** Units */
+      units: components['schemas']['UsageSummaryUnit'][];
+    };
+    /**
+     * UsageSummaryFee
+     * @description A fixed fee of the contract (`key` and `label` as on the contract), for the days of the
+     *     month so far that it was in force: `unit_amount_micro` per month times `quantity` days
+     *     over the days in the month, rounded half up to a micro-unit.
+     */
+    UsageSummaryFee: {
+      /**
+       * Amount Micro
+       * @description The fee for its days, in whole millionths of the currency (1,000,000 is 1.00).
+       */
+      amount_micro: number;
+      /**
+       * Billing Unit
+       * @description What `unit_amount_micro` is per: `month` today; new values may be added.
+       * @default month
+       */
+      billing_unit?: string;
+      /**
+       * First Day
+       * Format: date
+       * @description The first day the fee covers, a UTC calendar date, inclusive.
+       */
+      first_day: string;
+      /**
+       * Key
+       * @description The fee's name in your contract, as the contract's fee `key`.
+       */
+      key: string;
+      /**
+       * Label
+       * @description The fee's name as shown to you.
+       */
+      label: string;
+      /**
+       * Last Day
+       * Format: date
+       * @description The last day the fee covers, a UTC calendar date, inclusive.
+       */
+      last_day: string;
+      /**
+       * Quantity
+       * @description The days of the month the fee covers, from `first_day` to `last_day`.
+       */
+      quantity: number;
+      /**
+       * Unit
+       * @description What `quantity` counts: `day` today; new values may be added.
+       * @default day
+       */
+      unit?: string;
+      /**
+       * Unit Amount Micro
+       * @description The fee per month, in whole millionths of the currency (1,000,000 is 1.00).
+       */
+      unit_amount_micro: number;
+    };
+    /**
+     * UsageSummaryUnit
+     * @description One usage unit's month: its records summed over every account (deleted ones
+     *     included) and priced per account with the unit price of the contract in force each day,
+     *     each run of equal price rounded half up to a whole micro-unit.
+     */
+    UsageSummaryUnit: {
+      /**
+       * Amount Micro
+       * @description The unit's amount for the month so far, in whole millionths of the currency (1,000,000 is 1.00), before adjustments and rounding to cents.
+       */
+      amount_micro: number;
+      /**
+       * Billing Unit
+       * @description What a unit amount is per: `minute` or `GB-month` today; new values may be added.
+       */
+      billing_unit: string;
+      /**
+       * Final
+       * @description Every record of the unit is final (none can change again).
+       */
+      final: boolean;
+      /**
+       * Label
+       * @description The unit's name as shown to you.
+       */
+      label: string;
+      /**
+       * Price Key
+       * @description The contract price the unit is billed at (a key of the contract's `prices`).
+       */
+      price_key: string;
+      /**
+       * Quantity
+       * @description The month's usage records summed, a whole number of `unit` (a usage record's `quantity`). For storage (`storage_byte_days`) it is each day's peak stored bytes summed over the days (byte-days): divided by 1,000,000,000 and by the days in the month it is the GB-months the `GB-month` price applies to.
+       */
+      quantity: number;
+      /**
+       * Unit
+       * @description What `quantity` counts: the usage record's unit (`streaming_seconds`, `build_minutes`, ...), or `storage_byte_days` for storage (a usage record's `storage_bytes` summed over the days). New values may be added.
+       */
+      unit: string;
+      /**
+       * Unit Amounts Micro
+       * @description The distinct unit amounts the month's records were priced at, per `billing_unit`, in whole millionths of the currency (1,000,000 is 1.00), in day order.
+       */
+      unit_amounts_micro: number[];
     };
     /**
      * WebhookDeliveryAttemptOut
@@ -7649,6 +8077,111 @@ export interface operations {
       };
     };
   };
+  list_partner_invoices: {
+    parameters: {
+      query?: {
+        /** @description 1 to 100. */
+        limit?: number;
+        /** @description An invoice id from the previous page: the page after it. */
+        starting_after?: string | null;
+      };
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceList'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_partner_invoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+        /** @example cinv_0000000000000000 */
+        cinv: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Invoice'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_partner_invoice_accounts_csv: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+        /** @example cinv_0000000000000000 */
+        cinv: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/csv': string;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_shares: {
     parameters: {
       query?: {
@@ -7763,6 +8296,41 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UsageList'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_partner_usage_summary: {
+    parameters: {
+      query?: {
+        /** @description A calendar month, YYYY-MM (UTC). Default: the current month. */
+        month?: string | null;
+      };
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UsageSummary'];
         };
       };
       /** @description Error */

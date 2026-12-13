@@ -4457,6 +4457,11 @@
             "status": 422
           },
           {
+            "code": "invoice_not_found",
+            "meaning": "The invoice does not exist or is not this partner's.",
+            "status": 404
+          },
+          {
             "code": "ip_not_allowed",
             "meaning": "The key is limited to IP ranges that do not include this request's address.",
             "status": 403
@@ -5345,6 +5350,317 @@
           }
         },
         "title": "ExtraUpdate",
+        "type": "object"
+      },
+      "Invoice": {
+        "description": "An issued invoice for one calendar month. Its lines and subtotal never change once\nissued. The number, links, due date, tax and total come from the issued invoice.",
+        "properties": {
+          "amount_due_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is still to pay, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Amount Due Minor"
+          },
+          "carried_micro": {
+            "description": "0, or the credit (negative, in whole millionths of the currency (1,000,000 is 1.00)) the `carry` line moved to the next month's invoice.",
+            "title": "Carried Micro",
+            "type": "integer"
+          },
+          "created": {
+            "description": "When its lines were fixed, unix seconds.",
+            "title": "Created",
+            "type": "integer"
+          },
+          "currency": {
+            "description": "The currency of every amount here: `usd` or `eur` today; new values may be added.",
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day payment is due, a UTC calendar date.",
+            "title": "Due Date"
+          },
+          "first_day": {
+            "description": "The month's first day, a UTC calendar date, inclusive.",
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "hosted_invoice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page where the invoice can be read and paid.",
+            "title": "Hosted Invoice Url"
+          },
+          "id": {
+            "description": "The invoice's id (`cinv_...`).",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_pdf_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The invoice as a PDF.",
+            "title": "Invoice Pdf Url"
+          },
+          "last_day": {
+            "description": "The month's last day, a UTC calendar date, inclusive.",
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "month": {
+            "description": "The calendar month billed, YYYY-MM (UTC).",
+            "title": "Month",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The invoice number printed on it.",
+            "title": "Number"
+          },
+          "object": {
+            "const": "invoice",
+            "default": "invoice",
+            "enum": [
+              "invoice"
+            ],
+            "title": "Object",
+            "type": "string"
+          },
+          "status": {
+            "description": "`open` (issued, not paid yet), `paid`, `void` or `uncollectible`.",
+            "enum": [
+              "open",
+              "paid",
+              "void",
+              "uncollectible"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subtotal_minor": {
+            "description": "The lines' `amount_minor` summed, before tax, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Subtotal Minor",
+            "type": "integer"
+          },
+          "tax_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tax on the invoice, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Tax Minor"
+          },
+          "total_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The invoice's total after tax, in the currency's minor unit, cents (100 is 1.00).",
+            "title": "Total Minor"
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "first_day",
+          "last_day",
+          "status",
+          "currency",
+          "lines",
+          "subtotal_minor",
+          "tax_minor",
+          "total_minor",
+          "amount_due_minor",
+          "carried_micro",
+          "number",
+          "hosted_invoice_url",
+          "invoice_pdf_url",
+          "due_date",
+          "created"
+        ],
+        "title": "Invoice",
+        "type": "object"
+      },
+      "InvoiceAccountsCsv": {
+        "description": "An invoice's usage per account, CSV text with one header row: `account`, `unit` (as on\nthe invoice's usage lines: `storage_byte_days` for storage), `price_key`, `first_day`,\n`last_day` (UTC calendar dates, inclusive), `quantity` (in `unit`), `unit_amount_micro`,\n`amount_micro` (millionths of the currency). The rows of one price key and unit amount add\nup to that usage line's `amount_micro`.",
+        "title": "InvoiceAccountsCsv",
+        "type": "string"
+      },
+      "InvoiceLine": {
+        "description": "One line of an invoice. `amount_minor` is `amount_micro` in cents, rounded once, half\nup (away from zero); the invoice's `subtotal_minor` is its lines' `amount_minor` summed.\n`amount_micro` is never `quantity` times `unit_amount_micro`: a fee is prorated by days,\nusage is priced per run of days at one unit amount.",
+        "properties": {
+          "amount_micro": {
+            "description": "The line's amount, in whole millionths of the currency (1,000,000 is 1.00); negative for a credit.",
+            "title": "Amount Micro",
+            "type": "integer"
+          },
+          "amount_minor": {
+            "description": "`amount_micro` in the currency's minor unit, cents (100 is 1.00), rounded half up (away from zero).",
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "billing_unit": {
+            "description": "What `unit_amount_micro` is per: `minute`, `GB-month`, `month` (a fee) or `item`; new values may be added.",
+            "title": "Billing Unit",
+            "type": "string"
+          },
+          "description": {
+            "description": "A fee's label, the usage unit's label, or the adjustment's reason.",
+            "title": "Description",
+            "type": "string"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A fee's or usage line's first day, a UTC calendar date, inclusive; else null.",
+            "title": "First Day"
+          },
+          "key": {
+            "description": "The fee's key, the usage price key, the adjustment's id, or `carried_to_next_month`.",
+            "title": "Key",
+            "type": "string"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A fee's or usage line's last day, a UTC calendar date, inclusive; else null.",
+            "title": "Last Day"
+          },
+          "n": {
+            "description": "The line's place on the invoice, from 1.",
+            "title": "N",
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "A whole number of `unit`: the usage records summed (as a usage record's `quantity`), a fee's days, or 1 `item`. For storage (`storage_byte_days`) it is each day's peak stored bytes summed over the days (byte-days): divided by 1,000,000,000 and by the days in the month it is the GB-months the `GB-month` price applies to.",
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "source": {
+            "description": "`fee` (a fixed fee of the contract), `usage`, `adjustment` (a credit or charge VibeView added) or `carry` (`Carried to next month`: when the lines add up to less than zero, this line brings the total to zero and the credit appears on the next invoice); new values may be added.",
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "description": "What `quantity` counts: the usage unit (`streaming_seconds`, ..., `storage_byte_days`), `day` for a fee, or `item`; new values may be added.",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_amount_micro": {
+            "description": "The price per `billing_unit`, in whole millionths of the currency (1,000,000 is 1.00).",
+            "title": "Unit Amount Micro",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "source",
+          "key",
+          "description",
+          "quantity",
+          "unit",
+          "billing_unit",
+          "unit_amount_micro",
+          "amount_micro",
+          "amount_minor"
+        ],
+        "title": "InvoiceLine",
+        "type": "object"
+      },
+      "InvoiceList": {
+        "description": "A page of issued invoices, newest month first.",
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Invoice"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "object": {
+            "const": "list",
+            "default": "list",
+            "enum": [
+              "list"
+            ],
+            "title": "Object",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "title": "InvoiceList",
         "type": "object"
       },
       "Limits": {
@@ -8974,6 +9290,189 @@
           "price"
         ],
         "title": "UsageRecord",
+        "type": "object"
+      },
+      "UsageSummary": {
+        "description": "The month so far: usage per unit and the contract's fees, in the contract's currency.\n`estimate` is true until the month is closed (a few days after it ends, once every\naccount's usage records for it are final). The amounts are before adjustments and before\nrounding to cents: an invoice for the month may differ.",
+        "properties": {
+          "amount_micro": {
+            "description": "The units' and fees' amounts summed, in whole millionths of the currency (1,000,000 is 1.00), before adjustments and rounding to cents.",
+            "title": "Amount Micro",
+            "type": "integer"
+          },
+          "currency": {
+            "description": "The currency of every amount here: `usd` or `eur` today; new values may be added.",
+            "title": "Currency",
+            "type": "string"
+          },
+          "estimate": {
+            "description": "True until the month is closed: a few days after it ends, once every account's usage records for it are final.",
+            "title": "Estimate",
+            "type": "boolean"
+          },
+          "fees": {
+            "items": {
+              "$ref": "#/components/schemas/UsageSummaryFee"
+            },
+            "title": "Fees",
+            "type": "array"
+          },
+          "month": {
+            "description": "The calendar month, YYYY-MM (UTC).",
+            "title": "Month",
+            "type": "string"
+          },
+          "object": {
+            "const": "usage_summary",
+            "default": "usage_summary",
+            "enum": [
+              "usage_summary"
+            ],
+            "title": "Object",
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UsageSummaryUnit"
+            },
+            "title": "Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "currency",
+          "estimate",
+          "units",
+          "fees",
+          "amount_micro"
+        ],
+        "title": "UsageSummary",
+        "type": "object"
+      },
+      "UsageSummaryFee": {
+        "description": "A fixed fee of the contract (`key` and `label` as on the contract), for the days of the\nmonth so far that it was in force: `unit_amount_micro` per month times `quantity` days\nover the days in the month, rounded half up to a micro-unit.",
+        "properties": {
+          "amount_micro": {
+            "description": "The fee for its days, in whole millionths of the currency (1,000,000 is 1.00).",
+            "title": "Amount Micro",
+            "type": "integer"
+          },
+          "billing_unit": {
+            "default": "month",
+            "description": "What `unit_amount_micro` is per: `month` today; new values may be added.",
+            "title": "Billing Unit",
+            "type": "string"
+          },
+          "first_day": {
+            "description": "The first day the fee covers, a UTC calendar date, inclusive.",
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "key": {
+            "description": "The fee's name in your contract, as the contract's fee `key`.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "The fee's name as shown to you.",
+            "title": "Label",
+            "type": "string"
+          },
+          "last_day": {
+            "description": "The last day the fee covers, a UTC calendar date, inclusive.",
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "The days of the month the fee covers, from `first_day` to `last_day`.",
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit": {
+            "default": "day",
+            "description": "What `quantity` counts: `day` today; new values may be added.",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_amount_micro": {
+            "description": "The fee per month, in whole millionths of the currency (1,000,000 is 1.00).",
+            "title": "Unit Amount Micro",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "quantity",
+          "unit_amount_micro",
+          "amount_micro",
+          "first_day",
+          "last_day"
+        ],
+        "title": "UsageSummaryFee",
+        "type": "object"
+      },
+      "UsageSummaryUnit": {
+        "description": "One usage unit's month: its records summed over every account (deleted ones\nincluded) and priced per account with the unit price of the contract in force each day,\neach run of equal price rounded half up to a whole micro-unit.",
+        "properties": {
+          "amount_micro": {
+            "description": "The unit's amount for the month so far, in whole millionths of the currency (1,000,000 is 1.00), before adjustments and rounding to cents.",
+            "title": "Amount Micro",
+            "type": "integer"
+          },
+          "billing_unit": {
+            "description": "What a unit amount is per: `minute` or `GB-month` today; new values may be added.",
+            "title": "Billing Unit",
+            "type": "string"
+          },
+          "final": {
+            "description": "Every record of the unit is final (none can change again).",
+            "title": "Final",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "The unit's name as shown to you.",
+            "title": "Label",
+            "type": "string"
+          },
+          "price_key": {
+            "description": "The contract price the unit is billed at (a key of the contract's `prices`).",
+            "title": "Price Key",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "The month's usage records summed, a whole number of `unit` (a usage record's `quantity`). For storage (`storage_byte_days`) it is each day's peak stored bytes summed over the days (byte-days): divided by 1,000,000,000 and by the days in the month it is the GB-months the `GB-month` price applies to.",
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit": {
+            "description": "What `quantity` counts: the usage record's unit (`streaming_seconds`, `build_minutes`, ...), or `storage_byte_days` for storage (a usage record's `storage_bytes` summed over the days). New values may be added.",
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_amounts_micro": {
+            "description": "The distinct unit amounts the month's records were priced at, per `billing_unit`, in whole millionths of the currency (1,000,000 is 1.00), in day order.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unit Amounts Micro",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unit",
+          "label",
+          "price_key",
+          "billing_unit",
+          "quantity",
+          "unit_amounts_micro",
+          "amount_micro",
+          "final"
+        ],
+        "title": "UsageSummaryUnit",
         "type": "object"
       },
       "WebhookDeliveryAttemptOut": {
@@ -13061,6 +13560,199 @@
         "x-required-scope": "webhooks:read"
       }
     },
+    "/api/v1/partners/{ptn}/invoices": {
+      "get": {
+        "description": "Your issued invoices, newest month first. Empty unless you are billed by invoice; an\ninvoice appears here once it is issued.",
+        "operationId": "list_partner_invoices",
+        "parameters": [
+          {
+            "example": "ptn_0000000000000000",
+            "in": "path",
+            "name": "ptn",
+            "required": true,
+            "schema": {
+              "title": "Ptn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 100.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "1 to 100.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "An invoice id from the previous page: the page after it.",
+            "in": "query",
+            "name": "starting_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An invoice id from the previous page: the page after it.",
+              "title": "Starting After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          }
+        ],
+        "summary": "List Partner Invoices",
+        "x-required-scope": "billing:read"
+      }
+    },
+    "/api/v1/partners/{ptn}/invoices/{cinv}": {
+      "get": {
+        "description": "One issued invoice: its month, status, currency, lines and totals.",
+        "operationId": "get_partner_invoice",
+        "parameters": [
+          {
+            "example": "ptn_0000000000000000",
+            "in": "path",
+            "name": "ptn",
+            "required": true,
+            "schema": {
+              "title": "Ptn",
+              "type": "string"
+            }
+          },
+          {
+            "example": "cinv_0000000000000000",
+            "in": "path",
+            "name": "cinv",
+            "required": true,
+            "schema": {
+              "title": "Cinv",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          }
+        ],
+        "summary": "Get Partner Invoice",
+        "x-required-scope": "billing:read"
+      }
+    },
+    "/api/v1/partners/{ptn}/invoices/{cinv}/accounts.csv": {
+      "get": {
+        "description": "The invoice's usage per account: one row per account, usage unit and run of days at\none unit amount (``quantity`` in the usage unit, amounts in millionths of the currency).\nThe rows of one price key and unit amount add up to that usage line's ``amount_micro``.\nThe rows are read whole before the first byte is sent (the request's database session\nmay close before the body is written), then sent in chunks.",
+        "operationId": "get_partner_invoice_accounts_csv",
+        "parameters": [
+          {
+            "example": "ptn_0000000000000000",
+            "in": "path",
+            "name": "ptn",
+            "required": true,
+            "schema": {
+              "title": "Ptn",
+              "type": "string"
+            }
+          },
+          {
+            "example": "cinv_0000000000000000",
+            "in": "path",
+            "name": "cinv",
+            "required": true,
+            "schema": {
+              "title": "Cinv",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          }
+        ],
+        "summary": "Get Partner Invoice Accounts Csv",
+        "x-required-scope": "billing:read"
+      }
+    },
     "/api/v1/partners/{ptn}/shares": {
       "get": {
         "description": "What your organization shares with your partner (live shares), newest first. Each\napp share names the app by its id, with its name and platform.",
@@ -13362,6 +14054,71 @@
         ],
         "summary": "List Partner Usage",
         "x-required-scope": "partner_usage:read"
+      }
+    },
+    "/api/v1/partners/{ptn}/usage/summary": {
+      "get": {
+        "description": "The month so far (default the current month): each usage unit's quantity and amount\nover every account, and the contract's fixed fees for the days of the month so far, in\nthe contract's currency, before adjustments and rounding to cents. ``estimate`` stays\ntrue until the month is closed. Storage's quantity is its daily peaks summed over the days\n(``storage_byte_days``, ``invoicing.lines.SUMMED_UNITS``), as on the invoice. Read-only.",
+        "operationId": "get_partner_usage_summary",
+        "parameters": [
+          {
+            "example": "ptn_0000000000000000",
+            "in": "path",
+            "name": "ptn",
+            "required": true,
+            "schema": {
+              "title": "Ptn",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A calendar month, YYYY-MM (UTC). Default: the current month.",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A calendar month, YYYY-MM (UTC). Default: the current month.",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          }
+        ],
+        "summary": "Get Partner Usage Summary",
+        "x-required-scope": "billing:read"
       }
     },
     "/api/v1/partners/{ptn}/webhook-deliveries": {
