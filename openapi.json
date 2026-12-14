@@ -5994,6 +5994,61 @@
         "title": "Limits",
         "type": "object"
       },
+      "OidcExchange": {
+        "additionalProperties": false,
+        "description": "A GitHub Actions OIDC token (audience `vibeview`) to exchange for a 15-minute publish\ncredential for one template. The token is never stored, logged or echoed.",
+        "properties": {
+          "template": {
+            "description": "The template's id (`tpl_\u2026`).",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Template",
+            "type": "string"
+          },
+          "token": {
+            "description": "The OIDC token GitHub Actions issued to the job, with the audience `vibeview`.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "token"
+        ],
+        "title": "OidcExchange",
+        "type": "object"
+      },
+      "OidcExchangeOut": {
+        "description": "A publish credential (`vvtp_\u2026`) for one template, valid until `expires_at` (unix\nseconds, 15 minutes from now) and never refreshed. Revoke it when you are done.",
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "integer"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          },
+          "trusted_publisher": {
+            "title": "Trusted Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential",
+          "expires_at",
+          "template",
+          "trusted_publisher"
+        ],
+        "title": "OidcExchangeOut",
+        "type": "object"
+      },
       "PartnerEmbedKey": {
         "description": "An embed key: on an app your organization shares with your partner, or on one of an\naccount's own apps (``app``). ``id`` is the key itself: public by design (it sits in the\nembedding page). Every session it starts needs a visitor token signed with its visitor\nsecret. ``platform`` is an open set. Never the visitor secret.",
         "properties": {
@@ -6342,6 +6397,65 @@
           "livemode"
         ],
         "title": "PublishedBy",
+        "type": "object"
+      },
+      "PublishedByTrustedPublisher": {
+        "description": "A template revision published from GitHub Actions by a trusted publisher of the template:\n`type` `trusted_publisher`, `trusted_publisher` its id (`tpub_\u2026`), and `livemode` whether it\nis a live partner's. As for a key, a revision a test partner's trusted publisher published\nis for test partners' accounts only.",
+        "properties": {
+          "livemode": {
+            "title": "Livemode",
+            "type": "boolean"
+          },
+          "trusted_publisher": {
+            "title": "Trusted Publisher",
+            "type": "string"
+          },
+          "type": {
+            "const": "trusted_publisher",
+            "enum": [
+              "trusted_publisher"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "trusted_publisher",
+          "livemode"
+        ],
+        "title": "PublishedByTrustedPublisher",
+        "type": "object"
+      },
+      "PublisherCredentialRevokedOut": {
+        "properties": {
+          "object": {
+            "const": "publisher_credential",
+            "default": "publisher_credential",
+            "enum": [
+              "publisher_credential"
+            ],
+            "title": "Object",
+            "type": "string"
+          },
+          "revoked": {
+            "const": true,
+            "default": true,
+            "enum": [
+              true
+            ],
+            "title": "Revoked",
+            "type": "boolean"
+          },
+          "trusted_publisher": {
+            "title": "Trusted Publisher",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trusted_publisher"
+        ],
+        "title": "PublisherCredentialRevokedOut",
         "type": "object"
       },
       "RateLimits": {
@@ -8795,9 +8909,13 @@
                 "$ref": "#/components/schemas/PublishedBy"
               },
               {
+                "$ref": "#/components/schemas/PublishedByTrustedPublisher"
+              },
+              {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Published By"
           },
           "size": {
             "title": "Size",
@@ -10167,11 +10285,16 @@
         "description": "A partner key (`vvp_live_...` or `vvp_test_...`).",
         "scheme": "bearer",
         "type": "http"
+      },
+      "PublishCredential": {
+        "description": "A publish credential (`vvtp_...`) from the OIDC exchange: for 15 minutes, publishing revisions of its one template and revoking itself.",
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
   "info": {
-    "description": "The routes a partner key can call. Every error has the same `error` object; `x-required-scope` names the scope each operation needs (an operation without one takes any key of the partner). Changes are additive only.",
+    "description": "The routes a partner key can call, and the routes of publishing a template revision from GitHub Actions with a publish credential. Every error has the same `error` object; `x-required-scope` names the scope each operation needs (an operation without one takes any key of the partner, unless its `security` names other credentials). Changes are additive only.",
     "title": "VibeView Partner API",
     "version": "2026-11-09"
   },
@@ -13961,6 +14084,104 @@
         "x-required-scope": "billing:read"
       }
     },
+    "/api/v1/partners/{ptn}/oidc/credential": {
+      "delete": {
+        "description": "Revoke the publish credential this request is authenticated with (do it once the\nworkflow has published). It stops working at once.",
+        "operationId": "revoke_publisher_credential",
+        "parameters": [
+          {
+            "example": "ptn_0000000000000000",
+            "in": "path",
+            "name": "ptn",
+            "required": true,
+            "schema": {
+              "title": "Ptn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublisherCredentialRevokedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PublishCredential": []
+          }
+        ],
+        "summary": "Revoke Publisher Credential"
+      }
+    },
+    "/api/v1/partners/{ptn}/oidc/exchange": {
+      "post": {
+        "description": "Exchange a GitHub Actions OIDC token (audience `vibeview`) for a publish credential for\none template: the workflow must be one of the template's trusted publishers. The\ncredential (`vvtp_\u2026`) is valid for 15 minutes, for that template only, and is never\nrefreshed: exchange a new token for the next run. Every token is good once.",
+        "operationId": "exchange_oidc_token",
+        "parameters": [
+          {
+            "example": "ptn_0000000000000000",
+            "in": "path",
+            "name": "ptn",
+            "required": true,
+            "schema": {
+              "title": "Ptn",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcExchange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcExchangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Exchange Oidc Token"
+      }
+    },
     "/api/v1/partners/{ptn}/shares": {
       "get": {
         "description": "What your organization shares with your partner (live shares), newest first. Each\napp share names the app by its id, with its name and platform.",
@@ -14038,7 +14259,7 @@
     },
     "/api/v1/partners/{ptn}/templates/{tpl}/revisions": {
       "post": {
-        "description": "Publish a revision: ``manifest`` (JSON text) and ``source`` (a gzip tar of at most\n500 MB), as multipart form fields. 201 with the new revision; 200 with the existing\none when this manifest and archive were already published (a person or a live partner's key\nrepeating a test key's revision makes it available to live accounts). A partner key needs the\n``templates:publish`` scope (a key limited to allowed IP ranges).",
+        "description": "Publish a revision: ``manifest`` (JSON text) and ``source`` (a gzip tar of at most\n500 MB), as multipart form fields. 201 with the new revision; 200 with the existing\none when this manifest and archive were already published (a person or a live partner's key\nrepeating a test key's revision makes it available to live accounts). A partner key needs the\n``templates:publish`` scope (a key limited to allowed IP ranges). A GitHub Actions workflow\npublishes with the publish credential it exchanged its OIDC token for, to that credential's\none template only.",
         "operationId": "publish_template_revision",
         "parameters": [
           {
@@ -14107,6 +14328,9 @@
         "security": [
           {
             "PartnerKey": []
+          },
+          {
+            "PublishCredential": []
           }
         ],
         "summary": "Publish Template Revision",

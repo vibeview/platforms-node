@@ -27,10 +27,16 @@ export const BACKOFF_BASE_MS = 500;
 export const BACKOFF_CAP_MS = 8_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
+/**
+ * Which credential a client holds: a partner key, an account access token, a publish
+ * credential (`vvtp_…`, from the OIDC exchange), or none (the client can only exchange).
+ */
+export type CredentialKind = 'key' | 'token' | 'publisher' | 'none';
+
 export interface TransportConfig {
-  credential: string;
-  /** Which credential: a partner key, or an account access token. */
-  kind: 'key' | 'token';
+  /** The credential; undefined only for kind `none`. */
+  credential: string | undefined;
+  kind: CredentialKind;
   baseUrl: string;
   account: string | undefined;
   partner: string | undefined;
@@ -45,6 +51,8 @@ export interface TransportConfig {
 export interface Call {
   /** Path parameters other than `ptn` (which comes from the client). */
   path?: Record<string, string>;
+  /** The partner id for this call's `{ptn}`, instead of the client's (the OIDC exchange). */
+  partner?: string;
   query?: object;
   body?: unknown;
   /**
@@ -197,8 +205,8 @@ export function ownTransport(transport: unknown): Transport {
 
 /** The one place this package calls `fetch`: auth, headers, idempotency and retries. */
 export class Transport {
-  readonly #credential: string;
-  readonly #kind: 'key' | 'token';
+  readonly #credential: string | undefined;
+  readonly #kind: CredentialKind;
   readonly baseUrl: string;
   readonly account: string | undefined;
   readonly partner: string | undefined;
@@ -278,6 +286,12 @@ export class Transport {
    */
   async #partnerId(signal: AbortSignal | undefined, timeoutMs: number): Promise<string> {
     if (this.partner !== undefined) return this.partner;
+    if (this.#kind === 'publisher' || this.#kind === 'none') {
+      // Only a partner key or an access token can ask who it is.
+      throw new VibeViewError(
+        'This call needs your partner id: pass the partner option (ptn_…) when you create the client.',
+      );
+    }
     const cache = this.#partnerCache;
     const shared = cache.promise ?? this.#startLookup();
     return (await waitFor(shared, signal, timeoutMs)).id;
@@ -291,6 +305,7 @@ export class Transport {
    * of the answer.
    */
   async retrievePartner(options: RequestOptions = {}): Promise<APIResponse<Partner>> {
+    this.#refuseFor(OPERATIONS.get_current_partner);
     const timeoutMs =
       options.timeoutMs === undefined
         ? this.#timeoutMs
@@ -421,6 +436,7 @@ export class Transport {
         ? this.#timeoutMs
         : checkTimeoutMs(options.timeoutMs, 'timeoutMs');
     const signal = options.signal;
+    this.#refuseFor(op);
     if (op.keyOnly && this.#kind === 'token') {
       throw new VibeViewError(
         'This call needs a partner key (the apiKey option): an access token cannot make it.',
@@ -433,15 +449,18 @@ export class Transport {
     }
     if (signal?.aborted) throw aborted(signal);
     const partner = op.path.includes('{ptn}')
-      ? await this.#partnerId(signal, timeoutMs)
+      ? (call.partner ?? (await this.#partnerId(signal, timeoutMs)))
       : undefined;
     const url = this.#url(op, call, partner);
 
     const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.#credential}`,
       Accept: call.stream ? 'application/octet-stream, application/json' : 'application/json',
       'User-Agent': `vibeview-platforms-node/${VERSION}`,
     };
+    // A call that takes no credential is sent without one, whatever the client holds.
+    if (!op.anonymous && this.#credential !== undefined) {
+      headers.Authorization = `Bearer ${this.#credential}`;
+    }
     if (op.account && this.account !== undefined) headers['VibeView-Account'] = this.account;
     if (options.idempotencyKey !== undefined && !op.idempotencyKey) {
       throw new VibeViewError(
@@ -573,6 +592,32 @@ export class Transport {
       // the cap is the caller's to decide (the error carries retryAfterMs).
       if (retryAfterMs !== undefined && retryAfterMs > RETRY_AFTER_CAP_MS) throw error;
       await sleep(this.#backoff(attempt, retryAfterMs));
+    }
+  }
+
+  /**
+   * Refuses, before any request, a call this client's credential cannot make: a client with
+   * no credential only exchanges a GitHub Actions OIDC token; a publish credential only
+   * publishes a revision of its template and revokes itself; the revoke needs a publish
+   * credential.
+   */
+  #refuseFor(op: Operation): void {
+    if (this.#kind === 'none' && !op.anonymous) {
+      throw new VibeViewError(
+        'This client has no credential: it can only exchange a GitHub Actions OIDC token (oidc.exchange). ' +
+          'Pass apiKey, accessToken or publishCredential for other calls.',
+      );
+    }
+    if (this.#kind === 'publisher' && !op.publisher) {
+      throw new VibeViewError(
+        'A publish credential can only publish a revision of its template (templates.revisions.publish) ' +
+          'and revoke itself (oidc.revokeCredential).',
+      );
+    }
+    if (op.publisher && !op.keyOnly && !op.anonymous && this.#kind !== 'publisher') {
+      throw new VibeViewError(
+        'This call needs a publish credential (the publishCredential option, from oidc.exchange).',
+      );
     }
   }
 

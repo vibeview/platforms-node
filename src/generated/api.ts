@@ -910,6 +910,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/partners/{ptn}/oidc/credential': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke Publisher Credential
+     * @description Revoke the publish credential this request is authenticated with (do it once the
+     *     workflow has published). It stops working at once.
+     */
+    delete: operations['revoke_publisher_credential'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/partners/{ptn}/oidc/exchange': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Exchange Oidc Token
+     * @description Exchange a GitHub Actions OIDC token (audience `vibeview`) for a publish credential for
+     *     one template: the workflow must be one of the template's trusted publishers. The
+     *     credential (`vvtp_…`) is valid for 15 minutes, for that template only, and is never
+     *     refreshed: exchange a new token for the next run. Every token is good once.
+     */
+    post: operations['exchange_oidc_token'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/partners/{ptn}/shares': {
     parameters: {
       query?: never;
@@ -946,7 +990,9 @@ export interface paths {
      *     500 MB), as multipart form fields. 201 with the new revision; 200 with the existing
      *     one when this manifest and archive were already published (a person or a live partner's key
      *     repeating a test key's revision makes it available to live accounts). A partner key needs the
-     *     ``templates:publish`` scope (a key limited to allowed IP ranges).
+     *     ``templates:publish`` scope (a key limited to allowed IP ranges). A GitHub Actions workflow
+     *     publishes with the publish credential it exchanged its OIDC token for, to that credential's
+     *     one template only.
      */
     post: operations['publish_template_revision'];
     delete?: never;
@@ -4279,6 +4325,38 @@ export interface components {
       streaming_minutes_per_month: number | 'unlimited';
     };
     /**
+     * OidcExchange
+     * @description A GitHub Actions OIDC token (audience `vibeview`) to exchange for a 15-minute publish
+     *     credential for one template. The token is never stored, logged or echoed.
+     */
+    OidcExchange: {
+      /**
+       * Template
+       * @description The template's id (`tpl_…`).
+       */
+      template: string;
+      /**
+       * Token
+       * @description The OIDC token GitHub Actions issued to the job, with the audience `vibeview`.
+       */
+      token: string;
+    };
+    /**
+     * OidcExchangeOut
+     * @description A publish credential (`vvtp_…`) for one template, valid until `expires_at` (unix
+     *     seconds, 15 minutes from now) and never refreshed. Revoke it when you are done.
+     */
+    OidcExchangeOut: {
+      /** Credential */
+      credential: string;
+      /** Expires At */
+      expires_at: number;
+      /** Template */
+      template: string;
+      /** Trusted Publisher */
+      trusted_publisher: string;
+    };
+    /**
      * PartnerEmbedKey
      * @description An embed key: on an app your organization shares with your partner, or on one of an
      *     account's own apps (``app``). ``id`` is the key itself: public by design (it sits in the
@@ -4444,6 +4522,44 @@ export interface components {
        * @enum {string}
        */
       type: 'person' | 'key';
+    };
+    /**
+     * PublishedByTrustedPublisher
+     * @description A template revision published from GitHub Actions by a trusted publisher of the template:
+     *     `type` `trusted_publisher`, `trusted_publisher` its id (`tpub_…`), and `livemode` whether it
+     *     is a live partner's. As for a key, a revision a test partner's trusted publisher published
+     *     is for test partners' accounts only.
+     */
+    PublishedByTrustedPublisher: {
+      /** Livemode */
+      livemode: boolean;
+      /** Trusted Publisher */
+      trusted_publisher: string;
+      /**
+       * Type
+       * @constant
+       * @enum {string}
+       */
+      type: 'trusted_publisher';
+    };
+    /** PublisherCredentialRevokedOut */
+    PublisherCredentialRevokedOut: {
+      /**
+       * Object
+       * @default publisher_credential
+       * @constant
+       * @enum {string}
+       */
+      object?: 'publisher_credential';
+      /**
+       * Revoked
+       * @default true
+       * @constant
+       * @enum {boolean}
+       */
+      revoked?: true;
+      /** Trusted Publisher */
+      trusted_publisher: string;
     };
     /** RateLimits */
     RateLimits: {
@@ -5637,7 +5753,11 @@ export interface components {
        * @enum {string}
        */
       object?: 'template_revision';
-      published_by: components['schemas']['PublishedBy'] | null;
+      /** Published By */
+      published_by:
+        | components['schemas']['PublishedBy']
+        | components['schemas']['PublishedByTrustedPublisher']
+        | null;
       /** Size */
       size: number;
       /** Source Sha256 */
@@ -8253,6 +8373,74 @@ export interface operations {
         };
         content: {
           'text/csv': string;
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  revoke_publisher_credential: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublisherCredentialRevokedOut'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  exchange_oidc_token: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @example ptn_0000000000000000 */
+        ptn: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OidcExchange'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OidcExchangeOut'];
         };
       };
       /** @description Error */

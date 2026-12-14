@@ -5,8 +5,10 @@ export type OperationId = keyof operations;
 /**
  * How to send one operation of the API. test/coverage.test.ts checks every entry against
  * openapi.json: the method, the path, whether it takes `Idempotency-Key`, whether it acts
- * in an account (`VibeView-Account`), whether it pages with `starting_after` and whether
- * only a partner key may call it (its only security scheme is `PartnerKey`).
+ * in an account (`VibeView-Account`), whether it pages with `starting_after`, whether
+ * only a partner key may call it (`PartnerKey` and no `AccessToken`), whether a publish
+ * credential may (`PublishCredential`) and whether it takes no credential at all (an empty
+ * `security`).
  */
 export interface Operation {
   readonly id: OperationId;
@@ -16,8 +18,12 @@ export interface Operation {
   readonly idempotencyKey: boolean;
   readonly account: boolean;
   readonly paginated: boolean;
-  /** Only a partner key may call it (the routes under `/partners/{ptn}/`). */
+  /** Only a partner key may call it (the routes under `/partners/{ptn}/`), never an access token. */
   readonly keyOnly: boolean;
+  /** A publish credential (`vvtp_…`) may call it: a template revision's publish and its own revoke. */
+  readonly publisher: boolean;
+  /** Sent with no credential (the OIDC exchange: GitHub's token in the body is the credential). */
+  readonly anonymous: boolean;
   /**
    * Safe to send again although it takes no key and is not a GET or DELETE (the API
    * documents repeating it as harmless).
@@ -34,8 +40,11 @@ function op<K extends OperationId>(
     account?: boolean;
     paginated?: boolean;
     harmlessRepeat?: boolean;
+    publisher?: 'also' | 'only';
+    anonymous?: boolean;
   } = {},
 ): Operation & { id: K } {
+  const anonymous = flags.anonymous ?? false;
   return {
     id,
     method,
@@ -43,7 +52,9 @@ function op<K extends OperationId>(
     idempotencyKey: flags.idempotencyKey ?? false,
     account: flags.account ?? false,
     paginated: flags.paginated ?? false,
-    keyOnly: path.startsWith('/partners/{ptn}'),
+    keyOnly: path.startsWith('/partners/{ptn}') && !anonymous && flags.publisher !== 'only',
+    publisher: flags.publisher !== undefined,
+    anonymous,
     harmlessRepeat: flags.harmlessRepeat ?? false,
   };
 }
@@ -136,7 +147,18 @@ export const OPERATIONS = {
     'publish_template_revision',
     'POST',
     '/partners/{ptn}/templates/{tpl}/revisions',
-    { harmlessRepeat: true },
+    { harmlessRepeat: true, publisher: 'also' },
+  ),
+  // Publishing from GitHub Actions: the exchange takes no credential (GitHub's OIDC token is in
+  // its body, and is good once: never repeated), the revoke only the publish credential.
+  exchange_oidc_token: op('exchange_oidc_token', 'POST', '/partners/{ptn}/oidc/exchange', {
+    anonymous: true,
+  }),
+  revoke_publisher_credential: op(
+    'revoke_publisher_credential',
+    'DELETE',
+    '/partners/{ptn}/oidc/credential',
+    { publisher: 'only' },
   ),
   list_device_pools: op('list_device_pools', 'GET', '/devices/pools', inAccount),
   list_apps: op('list_apps', 'GET', '/apps/', { ...inAccount, paginated: true }),

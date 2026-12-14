@@ -15,10 +15,19 @@ export function fencedBlocks(markdown: string, info: string): string[] {
  * resolves to `src/index.ts`), strict, with Node's types. Returns one line per problem
  * (`<name>:<line> <message>`); an empty list means every snippet compiles.
  */
+// The one other package a snippet may import: GitHub's toolkit, whose `getIDToken` a workflow
+// calls for its OIDC token (README, "Publish from GitHub Actions"). Its real signature, declared
+// here so the snippet type-checks without the package installed.
+const ACTIONS_CORE = `declare module '@actions/core' {
+  export function getIDToken(audience?: string): Promise<string>;
+}
+`;
+
 export function compileSnippets(snippets: Map<string, string>): string[] {
   const entry = fileURLToPath(new URL('src/index.ts', root));
   const dir = fileURLToPath(new URL('test/', root));
   const files = new Map([...snippets].map(([name, code]) => [`${dir}${name}.ts`, code]));
+  const ambient = `${dir}actions-core.generated.d.ts`;
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
@@ -38,9 +47,9 @@ export function compileSnippets(snippets: Map<string, string>): string[] {
   const host = ts.createCompilerHost(options);
   const readFile = host.readFile.bind(host);
   const fileExists = host.fileExists.bind(host);
-  host.readFile = (name) => files.get(name) ?? readFile(name);
-  host.fileExists = (name) => files.has(name) || fileExists(name);
-  const program = ts.createProgram([...files.keys()], options, host);
+  host.readFile = (name) => (name === ambient ? ACTIONS_CORE : (files.get(name) ?? readFile(name)));
+  host.fileExists = (name) => name === ambient || files.has(name) || fileExists(name);
+  const program = ts.createProgram([...files.keys(), ambient], options, host);
   return ts
     .getPreEmitDiagnostics(program)
     .filter((d) => d.file === undefined || files.has(d.file.fileName))

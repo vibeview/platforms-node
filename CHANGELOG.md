@@ -7,6 +7,24 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-13
+
+### Added
+
+- Publishing a template revision from GitHub Actions with no stored key:
+  `oidc.exchange({ partner, template, token })` exchanges the job's OIDC token (audience
+  `vibeview`) for a publish credential (`vvtp_…`, valid 15 minutes, for one template). A client
+  created with no credential (`new VibeView({})`) may call it, and only it; the exchange is sent
+  without a credential and never repeated (each token is good once).
+- The `publishCredential` client option (with `partner`): such a client may call only
+  `templates.revisions.publish` (for the credential's template) and `oidc.revokeCredential()`;
+  every other method fails before a request is sent.
+- `published_by` on `TemplateRevision` can be
+  `{ type: 'trusted_publisher', trusted_publisher, livemode }` (a trusted publisher's GitHub
+  Actions workflow); as for a key, a test partner's is for test accounts only. New types:
+  `TemplateRevisionPublishedBy`, `OidcExchangeParams`, `PublishCredential`,
+  `PublishCredentialRevoked`, and the `OidcResource` class.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added

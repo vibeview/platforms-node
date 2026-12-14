@@ -15,7 +15,10 @@ import type {
   InvoiceAccountsCsv,
   InvoiceListParams,
   List,
+  OidcExchangeParams,
   PartnerUsageListParams,
+  PublishCredential,
+  PublishCredentialRevoked,
   RequestOptions,
   Share,
   ShareListParams,
@@ -271,8 +274,9 @@ export class TemplateRevisionsResource {
 
   /**
    * Publishes a revision of the template (`POST /partners/{ptn}/templates/{tpl}/revisions`):
-   * a partner key with the `templates:publish` scope, from one of its allowed IP ranges, so
-   * a release pipeline can publish without a person. Answers the revision (`201`); the same
+   * a partner key with the `templates:publish` scope, from one of its allowed IP ranges, or,
+   * in GitHub Actions, a publish credential for this template (`oidc.exchange`), so a release
+   * pipeline can publish without a person. Answers the revision (`201`); the same
    * manifest and archive published again answer the existing revision (`200`), so a retry is
    * safe. Accounts build on a revision by its id.
    */
@@ -288,6 +292,73 @@ export class TemplateRevisionsResource {
       form,
       options: { ...options, timeoutMs: options?.timeoutMs ?? PUBLISH_TIMEOUT_MS },
     });
+  }
+}
+
+// What an id sent in the exchange's path or body may hold (visible ASCII).
+const EXCHANGE_ID = /^[\x21-\x7e]+$/;
+
+/**
+ * Publishing a template revision from GitHub Actions with no stored key: the job's OIDC token
+ * (audience `vibeview`) is exchanged for a 15-minute publish credential (`vvtp_…`) for one
+ * template, which publishes with `templates.revisions.publish` and then revokes itself.
+ */
+export class OidcResource {
+  readonly #t: Transport;
+
+  /** @internal Built by `new VibeView()` only. */
+  constructor(transport: Transport) {
+    this.#t = ownTransport(transport);
+  }
+
+  /**
+   * Exchanges a GitHub Actions OIDC token for a publish credential
+   * (`POST /partners/{ptn}/oidc/exchange`). Needs no credential: a client created with none
+   * (`new VibeView({})`) may call it, and only it. `partner` is your partner id (default: the
+   * client's `partner` option), `template` the template the workflow is a trusted publisher
+   * of, `token` the job's OIDC token with the audience `vibeview`. Each token is good once,
+   * so the call is never repeated. The credential is valid for 15 minutes; create a client
+   * with `{ publishCredential: credential, partner }` to publish.
+   */
+  exchange(
+    params: OidcExchangeParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<PublishCredential>> {
+    const partner = params?.partner ?? this.#t.partner;
+    if (partner === undefined) {
+      return Promise.reject(
+        new VibeViewError(
+          "Pass your partner id: the partner parameter or the client's partner option (ptn_…).",
+        ),
+      );
+    }
+    for (const [name, value] of [
+      ['partner', partner],
+      ['template', params?.template],
+    ] as const) {
+      if (typeof value !== 'string' || !EXCHANGE_ID.test(value)) {
+        return Promise.reject(new VibeViewError(`The ${name} parameter must be an id.`));
+      }
+    }
+    if (typeof params.token !== 'string' || params.token === '') {
+      return Promise.reject(
+        new VibeViewError("The token parameter must be the job's GitHub Actions OIDC token."),
+      );
+    }
+    return this.#t.request(OPERATIONS.exchange_oidc_token, {
+      partner,
+      body: { template: params.template, token: params.token },
+      options,
+    });
+  }
+
+  /**
+   * Revokes the publish credential this client holds (`DELETE /partners/{ptn}/oidc/credential`):
+   * call it once the workflow has published. Only a client created with `publishCredential`
+   * may call it. It stops working at once.
+   */
+  revokeCredential(options?: RequestOptions): Promise<APIResponse<PublishCredentialRevoked>> {
+    return this.#t.request(OPERATIONS.revoke_publisher_credential, { options });
   }
 }
 

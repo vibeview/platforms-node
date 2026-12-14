@@ -39,6 +39,7 @@ export class WebhookEndpointsResource extends VibeView {}
 export class SharesResource extends VibeView {}
 export class TemplatesResource extends VibeView {}
 export class TemplateRevisionsResource extends VibeView {}
+export class OidcResource extends VibeView {}
 export class EmbedKeysResource extends VibeView {}
 export class WebhookDeliveriesResource extends VibeView {}
 export class DevicePoolsResource extends VibeView {}

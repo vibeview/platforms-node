@@ -605,6 +605,45 @@ const revision = await vibeview.templates.revisions.publish('tpl_3f9a2c7d1e4b6a5
 console.log(revision.id);
 ```
 
+## Publish from GitHub Actions
+
+A GitHub Actions workflow can publish a template revision with no stored key. Register the
+workflow as a trusted publisher of the template on the Partner page, give its job
+`permissions: id-token: write`, then: get the job's OIDC token for the audience `vibeview`,
+exchange it with a client that holds no credential, publish with the publish credential it
+returns (valid 15 minutes, for that template only), and revoke the credential.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { getIDToken } from '@actions/core';
+import { VibeView } from '@vibeview/platforms';
+
+const partner = 'ptn_8d2e4f6a1b3c5d7e';
+const template = 'tpl_3f9a2c7d1e4b6a58';
+const { credential } = await new VibeView({}).oidc.exchange({
+  partner,
+  template,
+  token: await getIDToken('vibeview'),
+});
+const publisher = new VibeView({ publishCredential: credential, partner });
+try {
+  const revision = await publisher.templates.revisions.publish(template, {
+    manifest: JSON.parse(await readFile('vibeview-template.json', 'utf8')),
+    source: await readFile('release.tar.gz'),
+  });
+  console.log(revision.id, revision.published_by);
+} finally {
+  await publisher.oidc.revokeCredential();
+}
+```
+
+A client with no credential can only call `oidc.exchange`, and a client with a publish
+credential only `templates.revisions.publish` and `oidc.revokeCredential`: any other call fails
+before a request is sent. Each token is good once: on a network error during the exchange, ask
+GitHub for a new token and exchange again. A revision published this way has
+`published_by.type` `trusted_publisher`; one a test partner's workflow published is for test
+accounts only.
+
 ## Builds
 
 Start a build of one of the account's own apps from a build template your organization

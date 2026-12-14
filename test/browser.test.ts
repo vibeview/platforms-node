@@ -138,13 +138,14 @@ describe('a browser bundle of a consumer (esbuild)', () => {
 });
 
 describe('credentials', () => {
-  it('needs exactly one of apiKey and accessToken', () => {
-    for (const options of [{}, { apiKey: KEY, accessToken: TOKEN }]) {
-      const error = thrown(() => new VibeView(options));
-      expect(error).toBeInstanceOf(VibeViewError);
-      expect(error.message).toMatch(/apiKey/);
-      expect(error.message).toMatch(/accessToken/);
-    }
+  it('takes at most one credential; none makes a client that can only exchange an OIDC token', () => {
+    const error = thrown(() => new VibeView({ apiKey: KEY, accessToken: TOKEN }));
+    expect(error).toBeInstanceOf(VibeViewError);
+    expect(error.message).toMatch(/apiKey/);
+    expect(error.message).toMatch(/accessToken/);
+    expect(error.message).not.toContain(KEY);
+    // No credential: allowed, for oidc.exchange only (test/oidc.test.ts).
+    expect(new VibeView({}).toJSON().credential).toBe('(none)');
   });
 
   it('an access token given as apiKey names both options and prints no secret', () => {

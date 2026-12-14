@@ -27,6 +27,7 @@ import {
   SharesResource,
   EmbedKeysResource,
   TemplatesResource,
+  OidcResource,
 } from './resources/partner';
 import { checkMaxRetries, checkTimeoutMs, Transport } from './transport';
 import { VERSION } from './version';
@@ -38,15 +39,23 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 
 const PARTNER_KEY = /^vvp_(live|test)_[0-9A-Za-z]+$/;
 const ACCESS_TOKEN = /^vvat_[0-9A-Za-z]+$/;
+const PUBLISH_CREDENTIAL = /^vvtp_[0-9A-Za-z]+$/;
 // An id is sent in a path or a header: visible ASCII only.
 const ID = /^[\x21-\x7e]+$/;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export interface ClientOptions {
-  /** A partner key (`vvp_live_…` or `vvp_test_…`). Give this or `accessToken`. */
+  /** A partner key (`vvp_live_…` or `vvp_test_…`). Give at most one credential. */
   apiKey?: string;
-  /** An account access token (`vvat_…`). Give this or `apiKey`. */
+  /** An account access token (`vvat_…`). Give at most one credential. */
   accessToken?: string;
+  /**
+   * A publish credential (`vvtp_…`) from `oidc.exchange`, in a GitHub Actions workflow: the
+   * client can then only publish a revision of the credential's template
+   * (`templates.revisions.publish`) and revoke the credential (`oidc.revokeCredential`). Needs
+   * the `partner` option. A client with no credential at all can only call `oidc.exchange`.
+   */
+  publishCredential?: string;
   /**
    * Your partner id (`ptn_…`), for the calls under `/partners/{ptn}/`. Optional: without
    * it, the first such call asks the API once (`GET /partners/me`) and the client keeps
@@ -73,11 +82,44 @@ function optionalId(value: unknown, option: string, example: string): string | u
   return value;
 }
 
-function credentialOf(options: ClientOptions): string {
-  const { apiKey, accessToken } = options;
-  if ((apiKey === undefined) === (accessToken === undefined)) {
+type Kind = 'apiKey' | 'accessToken' | 'publishCredential' | 'none';
+
+const CREDENTIAL_OPTIONS = ['apiKey', 'accessToken', 'publishCredential'] as const;
+
+function kindOf(options: ClientOptions): Kind {
+  const given = CREDENTIAL_OPTIONS.filter((name) => options[name] !== undefined);
+  if (given.length > 1) {
+    throw new VibeViewError(
+      'Pass at most one of the apiKey, accessToken and publishCredential options.',
+    );
+  }
+  if (given[0] !== undefined) return given[0];
+  // A credential option that is present but undefined (a missing environment variable) is a
+  // mistake, refused as before: only a client created with none of the three properties is the
+  // client that can only exchange a GitHub Actions token.
+  if (CREDENTIAL_OPTIONS.some((name) => Object.prototype.hasOwnProperty.call(options, name))) {
     throw new VibeViewError('Pass exactly one of the apiKey and accessToken options.');
   }
+  return 'none';
+}
+
+function credentialOf(options: ClientOptions, kind: Kind): string | undefined {
+  if (kind === 'none') return undefined;
+  if (kind === 'publishCredential') {
+    const value = options.publishCredential;
+    if (typeof value !== 'string' || !PUBLISH_CREDENTIAL.test(value)) {
+      throw new VibeViewError(
+        'The publishCredential option must be a publish credential (vvtp_…), as oidc.exchange returns it.',
+      );
+    }
+    if (options.partner === undefined) {
+      throw new VibeViewError(
+        'A client with a publish credential needs the partner option (ptn_…): the credential cannot look it up.',
+      );
+    }
+    return value;
+  }
+  const { apiKey, accessToken } = options;
   if (apiKey !== undefined) {
     if (typeof apiKey === 'string' && apiKey.startsWith('vvat_')) {
       throw new VibeViewError(
@@ -128,10 +170,18 @@ function baseUrlOf(value: unknown): string {
 }
 
 /** Shows a credential's kind and never its secret part. */
-function redact(credential: string): string {
-  const prefix = /^(vvp_(?:live|test)_|vvat_)/.exec(credential)?.[1] ?? '';
+function redact(credential: string | undefined): string {
+  if (credential === undefined) return '(none)';
+  const prefix = /^(vvp_(?:live|test)_|vvat_|vvtp_)/.exec(credential)?.[1] ?? '';
   return `${prefix}…(redacted)`;
 }
+
+const TRANSPORT_KIND = {
+  apiKey: 'key',
+  accessToken: 'token',
+  publishCredential: 'publisher',
+  none: 'none',
+} as const;
 
 /**
  * A client of the VibeView Partner API, for your server only.
@@ -139,6 +189,10 @@ function redact(credential: string): string {
  * ```ts
  * const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
  * ```
+ *
+ * In a GitHub Actions workflow, publishing a template revision with no stored key: a client
+ * with no credential exchanges the job's OIDC token (`oidc.exchange`), and a client with the
+ * publish credential it returns publishes and revokes it.
  */
 export class VibeView {
   /** This package's version. */
@@ -151,9 +205,9 @@ export class VibeView {
    */
   static readonly webhooks: Webhooks = webhooks;
 
-  readonly #credential: string;
-  readonly #options: Omit<ClientOptions, 'apiKey' | 'accessToken'>;
-  readonly #kind: 'apiKey' | 'accessToken';
+  readonly #credential: string | undefined;
+  readonly #options: Omit<ClientOptions, 'apiKey' | 'accessToken' | 'publishCredential'>;
+  readonly #kind: Kind;
   readonly #internals: Internals;
   readonly #transport: Transport;
 
@@ -171,6 +225,8 @@ export class VibeView {
   readonly embedKeys: EmbedKeysResource;
   /** Your organization's build templates: publishing their revisions. */
   readonly templates: TemplatesResource;
+  /** Publishing from GitHub Actions: a workflow's OIDC token exchanged for a publish credential. */
+  readonly oidc: OidcResource;
   readonly webhookDeliveries: WebhookDeliveriesResource;
   readonly devicePools: DevicePoolsResource;
   /** The apps the account can start a session on: its own and those shared with your partner. */
@@ -200,10 +256,12 @@ export class VibeView {
 
   constructor(options: ClientOptions) {
     if (options === null || typeof options !== 'object') {
-      throw new VibeViewError('Pass the client options: { apiKey } or { accessToken }.');
+      throw new VibeViewError(
+        'Pass the client options: { apiKey }, { accessToken }, { publishCredential, partner } or, only to exchange a GitHub Actions token, {}.',
+      );
     }
-    this.#credential = credentialOf(options);
-    this.#kind = options.apiKey !== undefined ? 'apiKey' : 'accessToken';
+    this.#kind = kindOf(options);
+    this.#credential = credentialOf(options, this.#kind);
     const partner = optionalId(options.partner, 'partner', 'ptn_…');
     const account = optionalId(options.account, 'account', 'org_…');
     const baseUrl = baseUrlOf(options.baseUrl);
@@ -237,7 +295,7 @@ export class VibeView {
     };
     this.#transport = new Transport({
       credential: this.#credential,
-      kind: this.#kind === 'apiKey' ? 'key' : 'token',
+      kind: TRANSPORT_KIND[this.#kind],
       baseUrl,
       account,
       partner,
@@ -261,6 +319,7 @@ export class VibeView {
     this.shares = new SharesResource(this.#transport);
     this.embedKeys = new EmbedKeysResource(this.#transport);
     this.templates = new TemplatesResource(this.#transport);
+    this.oidc = new OidcResource(this.#transport);
     this.webhookDeliveries = new WebhookDeliveriesResource(this.#transport);
     this.devicePools = new DevicePoolsResource(this.#transport);
     this.apps = new AppsResource(this.#transport);
@@ -281,6 +340,11 @@ export class VibeView {
   withAccount(account: string): VibeView {
     if (typeof account !== 'string' || !ID.test(account)) {
       throw new VibeViewError('The account argument must be an account id (org_…).');
+    }
+    if (this.#kind === 'publishCredential' || this.#kind === 'none') {
+      throw new VibeViewError(
+        'Only a client with a partner key or an access token acts in an account (withAccount).',
+      );
     }
     return new VibeView({
       ...this.#options,

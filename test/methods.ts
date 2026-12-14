@@ -55,6 +55,11 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
         source: new Uint8Array([1]),
       }),
   ],
+  exchange_oidc_token: [
+    'oidc.exchange',
+    (c) => c.oidc.exchange({ template: 'tpl_1', token: 'eyJ.e30.c2ln' }),
+  ],
+  revoke_publisher_credential: ['oidc.revokeCredential', (c) => c.oidc.revokeCredential()],
   list_device_pools: ['devicePools.list', (c) => c.devicePools.list()],
   list_apps: ['apps.list', (c) => c.apps.list()],
   get_app: ['apps.retrieve', (c) => c.apps.retrieve('a_1')],

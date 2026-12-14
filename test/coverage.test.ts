@@ -18,6 +18,7 @@ const document = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.
   paths: Record<string, Record<string, SnapshotOperation>>;
 };
 const PREFIX = '/api/v1';
+const PUBLISH = 'vvtp_' + 'z'.repeat(38);
 
 const snapshot = Object.entries(document.paths).flatMap(([path, methods]) =>
   Object.entries(methods).map(([method, operation]) => ({
@@ -46,8 +47,14 @@ describe('every operation of the API has exactly one SDK method', () => {
     expect(op.idempotencyKey).toBe(has('header', 'Idempotency-Key'));
     expect(op.account).toBe(has('header', 'VibeView-Account'));
     expect(op.paginated).toBe(has('query', 'starting_after'));
-    // Only a partner key may call an operation whose only scheme is PartnerKey.
-    expect(op.keyOnly).toBe(expected.security.join(',') === 'PartnerKey');
+    // Only a partner key (never an access token) may call an operation that names PartnerKey
+    // and not AccessToken; a publish credential one that names PublishCredential; an operation
+    // with no scheme at all takes no credential (the OIDC exchange).
+    expect(op.keyOnly).toBe(
+      expected.security.includes('PartnerKey') && !expected.security.includes('AccessToken'),
+    );
+    expect(op.publisher).toBe(expected.security.includes('PublishCredential'));
+    expect(op.anonymous).toBe(expected.security.length === 0);
     // Repeated although it takes no key: presence, a store key check, a build's cancel and a
     // template revision's publish
     // ("repeating it is harmless").
@@ -77,10 +84,11 @@ describe('every operation of the API has exactly one SDK method', () => {
         },
       );
     }) as typeof fetch;
+    // Each operation through a client holding a credential that may make it.
     const client = new VibeView({
-      apiKey: KEY,
+      ...(op.publisher && !op.keyOnly ? { publishCredential: PUBLISH } : { apiKey: KEY }),
       partner: PTN,
-      account: ORG,
+      ...(op.publisher && !op.keyOnly ? {} : { account: ORG }),
       baseUrl: 'https://api.example.test/api/v1',
       fetch: fakeFetch,
     });

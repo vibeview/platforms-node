@@ -190,6 +190,24 @@ export type ShareListParams = Query<'list_shares'>;
 
 /** A published revision of a build template: a manifest and a source archive. */
 export type TemplateRevision = Schema<'TemplateRevisionOut'>;
+/**
+ * Who published a template revision: a partner key, a person, or a trusted publisher's GitHub
+ * Actions workflow (`type` `trusted_publisher`).
+ */
+export type TemplateRevisionPublishedBy = NonNullable<TemplateRevision['published_by']>;
+/** A GitHub Actions OIDC token to exchange for a publish credential (`oidc.exchange`). */
+export interface OidcExchangeParams {
+  /** Your partner id (`ptn_…`); default the client's `partner` option. */
+  partner?: string;
+  /** The template the workflow is a trusted publisher of (`tpl_…`). */
+  template: string;
+  /** The job's GitHub Actions OIDC token, with the audience `vibeview`. */
+  token: string;
+}
+/** A publish credential (`vvtp_…`) for one template, valid until `expires_at` (unix seconds). */
+export type PublishCredential = Schema<'OidcExchangeOut'>;
+/** The answer of `oidc.revokeCredential`. */
+export type PublishCredentialRevoked = Schema<'PublisherCredentialRevokedOut'>;
 /** A revision to publish (`templates.revisions.publish`; scope `templates:publish`). */
 export interface TemplateRevisionPublishParams {
   /**
