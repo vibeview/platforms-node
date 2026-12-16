@@ -169,6 +169,19 @@ describe('retries', () => {
     expect(api.seen).toHaveLength(1);
   });
 
+  it('runAgentTool waits past the client default (a long list search takes minutes), and honours timeoutMs', async () => {
+    const api = await fakeApi([
+      { status: 200, body: { tool: 'scroll_until_visible', ok: true }, delayMs: 150 },
+      { status: 200, body: {}, delayMs: 150 },
+    ]);
+    const { client } = testClient(api, { account: ORG, timeoutMs: 50, maxRetries: 0 });
+    const got = await client.sessions.runAgentTool('s1', { tool: 'scroll_until_visible' } as never);
+    expect(got.lastResponse.status).toBe(200);
+    await expect(
+      client.sessions.runAgentTool('s1', {} as never, { timeoutMs: 50 }),
+    ).rejects.toThrow(/within 50 ms/);
+  });
+
   it('a PATCH (accounts.update) is retried like a read: the same body again changes nothing', async () => {
     const api = await fakeApi([unavailable, 'drop', { status: 200, body: account(ORG) }]);
     const { client } = testClient(api);

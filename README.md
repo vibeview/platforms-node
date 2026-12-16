@@ -972,6 +972,8 @@ Device inputs (`sessions.control`, `sessions.launchApp`, `sessions.install`,
 `sessions.runAgentTool`) are never retried: a repeated tap is a second tap. Neither is `apps.versions.set`: a repeat writes the
 number again even when a build used one in between, so the next build would get a number already
 given out. After a failure, read the counters with `apps.versions.list` before you set again.
+`sessions.runAgentTool` waits up to 6 minutes by default (`timeoutMs` changes it): a
+`scroll_until_visible` with a large `max_scrolls` or typing a long text can take a few minutes.
 A redirect is never followed: it throws a `VibeViewError` (check `baseUrl`).
 
 The `baseUrl` option (default `https://vibeview.io/api/v1`) must be an absolute `https` URL,

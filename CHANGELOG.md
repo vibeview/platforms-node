@@ -7,6 +7,15 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-16
+
+### Fixed
+
+- `sessions.runAgentTool` waits up to 6 minutes by default instead of the client's 30 seconds:
+  a `scroll_until_visible` with a large `max_scrolls` (up to 50) or typing a long text can take a
+  few minutes, and a timed-out call left the tool running on the device while the next call
+  queued behind it. A call's own `timeoutMs` still wins.
+
 ## [0.25.0] - 2026-12-13
 
 ### Added

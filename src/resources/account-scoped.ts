@@ -324,6 +324,9 @@ export class AppsResource {
 /** How long `sessions.install` waits by default (the call can take up to about five and a half minutes). */
 const INSTALL_TIMEOUT_MS = 7 * 60 * 1000;
 
+/** How long `sessions.runAgentTool` waits by default: the server answers within 6 minutes. */
+const AGENT_TOOL_TIMEOUT_MS = 6 * 60 * 1000;
+
 /** How long an app upload may take by default (a build is up to 500 MB). */
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -543,7 +546,11 @@ export class SessionsResource {
     });
   }
 
-  /** Runs one agent tool on the device. Not idempotent: never retried. */
+  /**
+   * Runs one agent tool on the device. Not idempotent: never retried. `timeoutMs` defaults to 6
+   * minutes here: a `scroll_until_visible` down a long list, or typing a long text, can take a
+   * few minutes.
+   */
   runAgentTool(
     session: string,
     body: SessionRunAgentToolParams,
@@ -552,7 +559,7 @@ export class SessionsResource {
     return this.#t.request(OPERATIONS.run_agent_tool, {
       path: { session_id: session },
       body,
-      options,
+      options: { ...options, timeoutMs: options?.timeoutMs ?? AGENT_TOOL_TIMEOUT_MS },
     });
   }
 }
