@@ -7,6 +7,19 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-16
+
+### Added
+
+- Google Play release changes after the upload: `submissions.createReleaseChange` (start a staged
+  rollout, raise or lower, halt, resume or complete it; a fully rolled-out release halts on the production
+  track only; type `ReleaseChange`), `submissions.listReleaseChanges`
+  and `submissions.retrieveReleaseChange`, the `release_change.succeeded` and `release_change.failed`
+  event types, and the error codes `release_change_in_progress` and `release_change_not_found`.
+  `expected_release_statuses` (required, one or more) makes a change only while Google Play shows one
+  of them (an emergency halt of whatever is live: `["inProgress", "completed"]`); `store_status_behind`
+  on a change Google took that VibeView could not fully record.
+
 ## [0.25.1] - 2026-12-16
 
 ### Fixed

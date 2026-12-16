@@ -34,6 +34,8 @@ export const EVENT_TYPES = {
   'partner_key.expiring': { sent: true },
   'partner_key.revoked': { sent: true },
   'partner_key.updated': { sent: true },
+  'release_change.failed': { sent: true },
+  'release_change.succeeded': { sent: true },
   'retention.expiring': { sent: true },
   'session.created': { sent: true },
   'session.cutoff_warning': { sent: true },

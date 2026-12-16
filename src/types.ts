@@ -458,6 +458,11 @@ export type SubmissionCheckParams = Body<'check_submission'>;
 export type SubmissionGroupsAddParams = Body<'add_submission_beta_groups'>;
 /** What the store says about a submission after its upload (a submission's `store_status`). */
 export type SubmissionStoreStatus = Schema<'SubmissionStoreStatus'>;
+/** A change of a Google Play submission's release on its track, after the upload. */
+export type ReleaseChange = Schema<'ReleaseChange'>;
+/** The release to move to: `inProgress` (with `rollout`), `halted` or `completed`. */
+export type ReleaseChangeCreateParams = Body<'create_release_change'>;
+export type ReleaseChangeListParams = Query<'list_release_changes'>;
 /** An app's TestFlight details: test information, the Beta App Review contact, its groups. */
 export type AppTestflight = Schema<'AppTestflight'>;
 export type AppTestflightParams = Query<'get_app_testflight'>;

@@ -78,6 +78,9 @@ import type {
   SubmissionLogParams,
   SubmissionCheckParams,
   SubmissionGroupsAddParams,
+  ReleaseChange,
+  ReleaseChangeCreateParams,
+  ReleaseChangeListParams,
   AppExportCompliance,
   AppTestflight,
   AppTestflightParams,
@@ -971,6 +974,53 @@ export class SubmissionsResource {
     return this.#t.request(OPERATIONS.add_submission_beta_groups, {
       path: { public_id: submission },
       body: params,
+      options,
+    });
+  }
+
+  /**
+   * Changes a Google Play submission's release on its track, without uploading again: start a
+   * staged rollout from a draft, raise or lower it, halt it, resume it or complete it
+   * (`release_status` `inProgress` with `rollout`, `halted` or `completed`). Answers `202` with
+   * the `release_change`, `queued`; it ends with `release_change.succeeded` or
+   * `release_change.failed`. `expected_release_statuses` (required, one or more) are the statuses
+   * the release may have: if Google Play shows another, nothing is changed and the change's
+   * `previous` says what it has. Sent with an `Idempotency-Key`. While another change of the submission is queued
+   * or running: `409 release_change_in_progress`.
+   */
+  createReleaseChange(
+    submission: string,
+    params: ReleaseChangeCreateParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<ReleaseChange>> {
+    return this.#t.request(OPERATIONS.create_release_change, {
+      path: { public_id: submission },
+      body: params,
+      options,
+    });
+  }
+
+  /** Lists a Google Play submission's release changes, newest first. */
+  listReleaseChanges(
+    submission: string,
+    params?: ReleaseChangeListParams,
+    options?: RequestOptions,
+  ): PagePromise<List<ReleaseChange>> {
+    return this.#t.list(OPERATIONS.list_release_changes, {
+      path: { public_id: submission },
+      query: params,
+      options,
+    });
+  }
+
+  /** Retrieves one release change of a Google Play submission. */
+  retrieveReleaseChange(
+    submission: string,
+    releaseChange: string,
+    options?: RequestOptions,
+  ): Promise<APIResponse<ReleaseChange>> {
+    return this.#t.request(OPERATIONS.get_release_change, {
+      path: { public_id: submission, rlc_id: releaseChange },
       options,
     });
   }

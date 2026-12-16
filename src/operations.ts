@@ -333,6 +333,27 @@ export const OPERATIONS = {
       ...keyed,
     },
   ),
+  create_release_change: op(
+    'create_release_change',
+    'POST',
+    '/submissions/{public_id}/release-changes',
+    { ...inAccount, ...keyed },
+  ),
+  list_release_changes: op(
+    'list_release_changes',
+    'GET',
+    '/submissions/{public_id}/release-changes',
+    {
+      ...inAccount,
+      paginated: true,
+    },
+  ),
+  get_release_change: op(
+    'get_release_change',
+    'GET',
+    '/submissions/{public_id}/release-changes/{rlc_id}',
+    inAccount,
+  ),
   // The app's TestFlight settings: PUTs the API documents as safe to repeat.
   set_app_export_compliance: op(
     'set_app_export_compliance',

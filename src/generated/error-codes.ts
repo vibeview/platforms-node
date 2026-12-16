@@ -264,6 +264,15 @@ export const ERROR_CODES = {
     status: 429,
     meaning: 'Too many requests; wait for `Retry-After` seconds, then retry with jitter.',
   },
+  release_change_in_progress: {
+    status: 409,
+    meaning:
+      'Another release change of this submission is queued or running; `release_change` names it. Wait for its event, then ask again.',
+  },
+  release_change_not_found: {
+    status: 404,
+    meaning: 'No release change of this submission has that id.',
+  },
   secret_rotation_conflict: {
     status: 409,
     meaning:

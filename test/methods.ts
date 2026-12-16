@@ -212,6 +212,23 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
     'submissions.addTestflightGroups',
     (c) => c.submissions.addTestflightGroups('sub_1', { beta_groups: ['QA'] }),
   ],
+  create_release_change: [
+    'submissions.createReleaseChange',
+    (c) =>
+      c.submissions.createReleaseChange('sub_1', {
+        release_status: 'inProgress',
+        rollout: 0.2,
+        expected_release_statuses: ['inProgress'],
+      }),
+  ],
+  list_release_changes: [
+    'submissions.listReleaseChanges',
+    (c) => c.submissions.listReleaseChanges('sub_1'),
+  ],
+  get_release_change: [
+    'submissions.retrieveReleaseChange',
+    (c) => c.submissions.retrieveReleaseChange('sub_1', 'rlc_1'),
+  ],
   get_app_testflight: ['testflight.retrieve', (c) => c.testflight.retrieve('app_1')],
   set_app_beta_test_information: [
     'testflight.setTestInformation',

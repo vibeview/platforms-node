@@ -4557,6 +4557,16 @@
             "status": 429
           },
           {
+            "code": "release_change_in_progress",
+            "meaning": "Another release change of this submission is queued or running; `release_change` names it. Wait for its event, then ask again.",
+            "status": 409
+          },
+          {
+            "code": "release_change_not_found",
+            "meaning": "No release change of this submission has that id.",
+            "status": 404
+          },
+          {
             "code": "secret_rotation_conflict",
             "meaning": "Another request rotated the secret at the same time; this one changed nothing. Read the object, then rotate again if you still need to.",
             "status": 409
@@ -5107,6 +5117,14 @@
           {
             "sent": true,
             "type": "partner_key.updated"
+          },
+          {
+            "sent": true,
+            "type": "release_change.failed"
+          },
+          {
+            "sent": true,
+            "type": "release_change.succeeded"
           },
           {
             "sent": true,
@@ -6489,6 +6507,267 @@
           "since"
         ],
         "title": "Recover",
+        "type": "object"
+      },
+      "ReleaseChange": {
+        "description": "A change of a Google Play submission's release on its track, after the upload.\n`status` (an open set): `queued`, `running`, `succeeded`, `failed`. `requested`: what was asked.\n`previous`: the release as Google Play had it when VibeView read it in its edit (null only when\nit was never read). `unchanged`: the release already was as asked, so nothing was changed in\nGoogle Play. `review_resubmitted`: a halt only: other changes of the app were in Google's review,\nand VibeView sent the halt with Google's instruction to cancel that review and send every pending\nchange for review again (on a failed change: Google may have done so). `succeeded`: Google\naccepted the change (under managed publishing it takes effect when it is published in Play\nConsole). `store_status_behind`: true on a succeeded change VibeView could not fully record when it\nended: the submission's `store_status` may still show the release as it was; VibeView retries writing\nthe release Google confirmed into it (no store read needed), and this turns false once it has.\n`failure_reason` (an open set; null unless `status` is `failed`): `account_unavailable`,\n`capability_disabled`, `store_key_not_found` (the key the submission was uploaded with is gone),\n`store_key_invalid`, `store_unavailable` (Google gave no usable answer; when VibeView may have\nsent the change, `error_summary` says to check Play Console first), `store_refused` (Google\nrefused it; `error_summary` has Google's words), `move_not_allowed` (the release as Google Play\nhas it cannot become what was asked: a status not in `expected_release_statuses`, a completed\nrelease to halt on a testing track, the version in several releases, an older version under a\nnewer completed release, a country-targeted rollout to complete), `release_not_found` (the\nversion is no longer on its track), `changes_in_review` (other changes of the app are in\nGoogle's review; only a halt is sent then), `review_required` (Google Play answered that the\napp's changes must be sent for review from Play Console), `busy` (another upload or change with\nthe same Google Play key held Google's edit for 30 minutes), `internal`. A failed change\nchanged nothing in Google Play, with one exception: `store_unavailable` when `error_summary`\nsays to check Play Console (a change VibeView sent but Google neither confirmed nor refused).\n`created` and `finished` are unix seconds.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "error_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Summary"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "livemode": {
+            "title": "Livemode",
+            "type": "boolean"
+          },
+          "object": {
+            "const": "release_change",
+            "default": "release_change",
+            "enum": [
+              "release_change"
+            ],
+            "title": "Object",
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseChangeRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested": {
+            "$ref": "#/components/schemas/ReleaseChangeRequested"
+          },
+          "review_resubmitted": {
+            "title": "Review Resubmitted",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "store_status_behind": {
+            "title": "Store Status Behind",
+            "type": "boolean"
+          },
+          "submission": {
+            "title": "Submission",
+            "type": "string"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "submission",
+          "status",
+          "requested",
+          "previous",
+          "unchanged",
+          "review_resubmitted",
+          "store_status_behind",
+          "failure_reason",
+          "error_summary",
+          "created",
+          "finished",
+          "livemode"
+        ],
+        "title": "ReleaseChange",
+        "type": "object"
+      },
+      "ReleaseChangeCreate": {
+        "additionalProperties": false,
+        "description": "The release the submission's version should have on its Google Play track.",
+        "properties": {
+          "expected_release_statuses": {
+            "description": "The statuses the release may have now for this change to be made (one or more of `draft`, `inProgress`, `halted`, `completed`, each once). When Google Play shows another status as the change runs, nothing is changed, the change fails `move_not_allowed` and its `previous` shows what Google Play has. An emergency halt of whatever is live: `[\"inProgress\", \"completed\"]` (a completed release halts on the production track only). Halting a release expected only `completed` on a testing track is refused 422 `invalid_request` (`field` `release_status`).",
+            "items": {
+              "enum": [
+                "draft",
+                "inProgress",
+                "halted",
+                "completed"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Expected Release Statuses",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "release_status": {
+            "description": "`inProgress` (a staged rollout, with `rollout`: start one from a draft, raise or lower it, or resume a halted one), `halted` (halt a staged rollout, or a completed release on the production track), or `completed` (roll it out to everyone).",
+            "enum": [
+              "inProgress",
+              "halted",
+              "completed"
+            ],
+            "title": "Release Status",
+            "type": "string"
+          },
+          "rollout": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fraction of users the staged rollout reaches, between 0 and 1 (exclusive), in steps of 0.0001 (0.01 %), higher or lower than the fraction the release has; required with `release_status` `inProgress`, and only with it.",
+            "title": "Rollout"
+          }
+        },
+        "required": [
+          "release_status",
+          "expected_release_statuses"
+        ],
+        "title": "ReleaseChangeCreate",
+        "type": "object"
+      },
+      "ReleaseChangeList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseChange"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "object": {
+            "const": "list",
+            "default": "list",
+            "enum": [
+              "list"
+            ],
+            "title": "Object",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more"
+        ],
+        "title": "ReleaseChangeList",
+        "type": "object"
+      },
+      "ReleaseChangeRelease": {
+        "description": "A release on its Google Play track: `release_status` (`draft`, `inProgress`, `halted`,\n`completed`, or a status Google adds) and `rollout` (a staged rollout's fraction, else null; a\nrelease halted after it was fully rolled out has none).",
+        "properties": {
+          "release_status": {
+            "title": "Release Status",
+            "type": "string"
+          },
+          "rollout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollout"
+          }
+        },
+        "required": [
+          "release_status",
+          "rollout"
+        ],
+        "title": "ReleaseChangeRelease",
+        "type": "object"
+      },
+      "ReleaseChangeRequested": {
+        "description": "What a change asked for: `release_status` and `rollout` (a staged rollout's fraction, else\nnull), and `expected_release_statuses` (the statuses the release could have for the change to be\nmade).",
+        "properties": {
+          "expected_release_statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Release Statuses"
+          },
+          "release_status": {
+            "title": "Release Status",
+            "type": "string"
+          },
+          "rollout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollout"
+          }
+        },
+        "required": [
+          "release_status",
+          "rollout",
+          "expected_release_statuses"
+        ],
+        "title": "ReleaseChangeRequested",
         "type": "object"
       },
       "SessionControl": {
@@ -17531,6 +17810,248 @@
           }
         ],
         "summary": "Read a submission's log",
+        "x-required-scope": "submissions:read"
+      }
+    },
+    "/api/v1/submissions/{public_id}/release-changes": {
+      "get": {
+        "description": "The release changes of one of the account's Google Play submissions, newest first. Any other submission id is 404 `submission_not_found`; a `starting_after` that is not one of its changes is 404 `release_change_not_found`.",
+        "operationId": "list_release_changes",
+        "parameters": [
+          {
+            "example": "sub_0000000000",
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "title": "Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 100.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "1 to 100.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A release change id from a previous page: the page after it.",
+            "in": "query",
+            "name": "starting_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A release change id from a previous page: the page after it.",
+              "title": "Starting After"
+            }
+          },
+          {
+            "description": "The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account.",
+            "in": "header",
+            "name": "VibeView-Account",
+            "required": false,
+            "schema": {
+              "example": "org_0000000000000000",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseChangeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          },
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "List a submission's release changes",
+        "x-required-scope": "submissions:read"
+      },
+      "post": {
+        "description": "Changes the release of a Google Play submission on its track, without uploading anything again: start a staged rollout from a draft, raise or lower its fraction, halt it, resume it, or complete it (`release_status` `inProgress` with `rollout`, `halted` or `completed`). Answers `202` with the `release_change`, `queued`; VibeView makes the change in Google Play shortly after and sends `release_change.succeeded` or `release_change.failed` (read it again by its id meanwhile). The move is judged against the release as Google Play has it then: `draft` to `inProgress` or `completed`; `inProgress` to another fraction (higher or lower), `halted` or `completed`; `halted` to `inProgress` at any fraction or `completed`; `completed` to `halted` on the production track only (on a testing track release a new version instead); and only while Google Play shows one of the required `expected_release_statuses` (else `previous` shows what it has). Anything else ends the change `failed` (`move_not_allowed`), with nothing changed; a release already as asked ends `succeeded` with `unchanged` true. `succeeded` means Google accepted the change (under managed publishing it takes effect when it is published in Play Console). Every change opens a Google Play edit, which ends any edit open with the same key; a change that is committed also ends other open edits of the app. While other changes of the app are in Google's review only a halt is sent (it cancels that review and sends every pending change again, `review_resubmitted`); another move fails `changes_in_review`, and a change Google wants sent for review from Play Console fails `review_required`, nothing changed. Only for a Google Play submission whose upload succeeded and whose version is still on its track, else 409 `submission_state_conflict`; while another change of the same submission is queued or running, 409 `release_change_in_progress` naming it in `release_change`; the key the submission was uploaded with gone is 404 `store_key_not_found`; another create of the same submission at the same moment may be 503 `busy` (retry after `Retry-After`). Takes one of the account's store calls (10 a minute; `limit` `store_key_checks`). Allowed by a contract with the `submissions` capability. Send an `Idempotency-Key`: a retry with it replays the first answer and never asks twice; another body with the same key is 422 `idempotency_key_reused`. Any other id is 404 `submission_not_found`.",
+        "operationId": "create_release_change",
+        "parameters": [
+          {
+            "example": "sub_0000000000",
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "title": "Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account.",
+            "in": "header",
+            "name": "VibeView-Account",
+            "required": false,
+            "schema": {
+              "example": "org_0000000000000000",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseChangeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          },
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Change a Google Play release",
+        "x-required-scope": "submissions:write"
+      }
+    },
+    "/api/v1/submissions/{public_id}/release-changes/{rlc_id}": {
+      "get": {
+        "description": "One release change of the submission; another id is 404 `release_change_not_found`, another submission's 404 `submission_not_found`.",
+        "operationId": "get_release_change",
+        "parameters": [
+          {
+            "example": "sub_0000000000",
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "title": "Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "example": "rlc_0000000000000000",
+            "in": "path",
+            "name": "rlc_id",
+            "required": true,
+            "schema": {
+              "title": "Rlc Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account.",
+            "in": "header",
+            "name": "VibeView-Account",
+            "required": false,
+            "schema": {
+              "example": "org_0000000000000000",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          },
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Get a release change",
         "x-required-scope": "submissions:read"
       }
     },

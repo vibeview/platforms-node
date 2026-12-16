@@ -896,6 +896,35 @@ partner creates and adds internal groups only. A submission not in a state for a
 `409 submission_state_conflict` with its `status`. Calls that reach App Store Connect count toward
 the account's 10 store calls a minute. Testers are added in App Store Connect.
 
+A succeeded Google Play submission's release can be changed without uploading again:
+`submissions.createReleaseChange` starts a staged rollout from a draft, raises or lowers it, halts
+it, resumes it or completes it (a fully rolled-out release halts on the production track only), and answers the `release_change`, `queued`. It ends with
+`release_change.succeeded` or `release_change.failed`; read it meanwhile with
+`submissions.retrieveReleaseChange`, or every change of the submission with
+`submissions.listReleaseChanges`. One change of a submission runs at a time. `expected_release_statuses`
+is required: if Google Play shows a status not in it when the change runs, nothing is changed and the
+change's `previous` says what Google Play has.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
+const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+const change = await customer.submissions.createReleaseChange('sub_4k2m9q7x1d', {
+  release_status: 'halted',
+  // Halt whatever is live (a completed release halts on the production track only); else nothing changes.
+  expected_release_statuses: ['inProgress', 'completed'],
+});
+console.log(change.status); // 'queued'
+
+// Later: resume the halted rollout at 30% (higher or lower than where it was halted).
+await customer.submissions.createReleaseChange('sub_4k2m9q7x1d', {
+  release_status: 'inProgress',
+  rollout: 0.3,
+  expected_release_statuses: ['halted'],
+});
+```
+
 ## Errors
 
 A failed call throws. Branch on `code`, which is stable; `message` is a sentence for people.
@@ -963,7 +992,7 @@ Only a call that is safe to repeat is retried:
   `sessions.collab.update`, `playKeys.upload`, `appStoreKeys.upload`, `amazonKeys.upload`, `signingCredentials.upload`,
   `signingCredentials.generate`, `buildVariables.set`, `buildVariables.upload`,
   `builds.createFromTemplate`, `builds.createFromSource`, `submissions.create`,
-  `submissions.addTestflightGroups`, `testflight.createGroup`,
+  `submissions.addTestflightGroups`, `submissions.createReleaseChange`, `testflight.createGroup`,
   `appEmbedKeys.create` and `appEmbedKeys.rotateSecret`.
   The client sends a key with each, the same one on every retry, so a retry never acts twice;
   pass `idempotencyKey` to choose it yourself. No other call takes one.
