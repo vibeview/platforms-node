@@ -193,7 +193,8 @@ Apple TV simulator build (a zipped `.app`), or, when your contract includes sess
 TVs, a Roku channel `.zip`, a Samsung `.wgt` or an LG `.ipk`; at most
 500 MB. The binary decides the app: a new
 one, or a new build of the account's app of its package, or of the app your `external_app_key`
-names (a registered app gets its first build). `apps.uploadBuild` adds a build to one of the
+names (a registered app gets its first build). For an `.apk` that is both a phone app and a TV app
+(VLC is one), `platform: 'android'` or `'androidtv'` says which app it becomes. `apps.uploadBuild` adds a build to one of the
 account's own apps. Both answer the app build: `201` for a new file, `200` when the same file is
 already stored (`lastResponse.status`). A new file also sends `app.uploaded`. On Node 20,
 `fs.openAsBlob` hands the file over without reading it into memory first; these two calls wait

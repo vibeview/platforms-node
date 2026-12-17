@@ -7,6 +7,16 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-17
+
+### Added
+
+- `apps.upload` takes `platform` (`android` or `androidtv`) for an `.apk` that is both a phone app
+  and a TV app (a phone launcher and an Android TV launcher, no TV hardware required): `android`
+  makes it a phone and tablet app, which no upload could do for one that lists Android TV's Leanback
+  feature. Without `platform` nothing changes; any other file is the platform it is built for,
+  whatever is sent.
+
 ## [0.27.0] - 2026-12-16
 
 ### Added

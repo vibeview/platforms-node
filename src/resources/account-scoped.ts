@@ -277,6 +277,7 @@ export class AppsResource {
     if (params.name !== undefined) form.append('name', params.name);
     if (params.external_app_key !== undefined)
       form.append('external_app_key', params.external_app_key);
+    if (params.platform !== undefined) form.append('platform', params.platform);
     return this.#t.request(OPERATIONS.upload_app, { form, options: uploadOptions(options) });
   }
 

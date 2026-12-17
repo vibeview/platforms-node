@@ -162,6 +162,12 @@ export interface AppUploadParams extends AppFileParams {
   name?: string;
   /** Your own id of the app, as `apps.register` takes it. */
   external_app_key?: string;
+  /** For an `.apk` that is both a phone app and a TV app (a phone launcher and an Android TV
+   *  launcher, no TV hardware required): `android` makes it a phone and tablet app, `androidtv`
+   *  an Android TV app. Without it such an `.apk` is an Android TV app when it lists Android TV's
+   *  Leanback feature or Fire TV's feature (even as optional), else a phone and tablet app. Any
+   *  other file is the platform it is built for, whatever is sent. */
+  platform?: 'android' | 'androidtv';
 }
 /** A new build of one of the account's own apps. */
 export interface AppBuildUploadParams extends AppFileParams {

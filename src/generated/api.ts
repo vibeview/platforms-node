@@ -2823,7 +2823,8 @@ export interface components {
      * AppUpload
      * @description A runnable binary of a new app, or a new build of the account's app it names, sent as
      *     `multipart/form-data`. The binary decides the app: its package (or bundle id) and
-     *     platform, and its name unless ``name`` is sent. With ``external_app_key`` the app is
+     *     platform, and its name unless ``name`` is sent; ``platform`` picks the platform only for
+     *     an `.apk` that is both a phone app and a TV app. With ``external_app_key`` the app is
      *     the account's app of that key on the binary's platform (made when there is none: a
      *     registered app gets its first build); without it, the account's app of the binary's
      *     package on that platform that has no key.
@@ -2849,6 +2850,11 @@ export interface components {
        * @description A note kept with the build, at most 1000 characters.
        */
       note?: string | null;
+      /**
+       * Platform
+       * @description For an `.apk` that is both a phone app and a TV app (it has a phone launcher and an Android TV launcher and requires no TV hardware): `android` makes it a phone and tablet app, `androidtv` an Android TV app. Without it such an `.apk` is an Android TV app when it lists Android TV's Leanback feature or Fire TV's feature (even as optional), else a phone and tablet app. Any other file is the platform it is built for, whatever is sent.
+       */
+      platform?: ('android' | 'androidtv') | null;
     };
     /**
      * AppVersion

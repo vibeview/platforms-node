@@ -203,6 +203,7 @@ describe('apps', () => {
         name: 'Shop',
         external_app_key: 'shop-42',
         note: 'nightly',
+        platform: 'android',
       });
       expect(got.id).toBe('b_9');
       expect(got.lastResponse.status).toBe(201);
@@ -216,6 +217,7 @@ describe('apps', () => {
       expect(seen.body).toContain('name="name"\r\n\r\nShop\r\n');
       expect(seen.body).toContain('name="external_app_key"\r\n\r\nshop-42\r\n');
       expect(seen.body).toContain('name="note"\r\n\r\nnightly\r\n');
+      expect(seen.body).toContain('name="platform"\r\n\r\nandroid\r\n');
     });
 
     it("uploads a build of an app, under a File's own name, and retries with the same key", async () => {
