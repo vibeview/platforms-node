@@ -81,6 +81,7 @@ import type {
   ReleaseChange,
   ReleaseChangeCreateParams,
   ReleaseChangeListParams,
+  SubmissionPromoteParams,
   AppExportCompliance,
   AppTestflight,
   AppTestflightParams,
@@ -1009,6 +1010,28 @@ export class SubmissionsResource {
     return this.#t.list(OPERATIONS.list_release_changes, {
       path: { public_id: submission },
       query: params,
+      options,
+    });
+  }
+
+  /**
+   * Promotes a Google Play submission's version to another track of the app (`track`, with its
+   * `release_status`, and `rollout` for a staged rollout), without uploading anything. Answers
+   * `202` with a new submission, `queued`, whose `promoted_from` is this one; it ends with
+   * `submission.succeeded` or `submission.failed`. The release on the source track is left as it
+   * is. `expected_source_release_statuses` (required, one or more) are the statuses the source
+   * release may have: if Google Play shows another, nothing is changed. Without `release_notes`
+   * the source release's notes are copied. Sent with an `Idempotency-Key`. While the build has
+   * another submission queued or running: `409 submission_in_progress`.
+   */
+  promote(
+    submission: string,
+    params: SubmissionPromoteParams,
+    options?: RequestOptions,
+  ): Promise<APIResponse<Submission>> {
+    return this.#t.request(OPERATIONS.promote_submission, {
+      path: { public_id: submission },
+      body: params,
       options,
     });
   }

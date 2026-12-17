@@ -463,6 +463,8 @@ export type ReleaseChange = Schema<'ReleaseChange'>;
 /** The release to move to: `inProgress` (with `rollout`), `halted` or `completed`. */
 export type ReleaseChangeCreateParams = Body<'create_release_change'>;
 export type ReleaseChangeListParams = Query<'list_release_changes'>;
+/** Where a Google Play submission's version goes: the target `track` and its `release_status`. */
+export type SubmissionPromoteParams = Body<'promote_submission'>;
 /** An app's TestFlight details: test information, the Beta App Review contact, its groups. */
 export type AppTestflight = Schema<'AppTestflight'>;
 export type AppTestflightParams = Query<'get_app_testflight'>;

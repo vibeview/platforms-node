@@ -1761,6 +1761,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/submissions/{public_id}/promote': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Promote a Google Play submission to another track
+     * @description Sends the version of one of the account's Google Play submissions to another track of the app (`track`), as `release_status` (required: there is no default; with `rollout` for a staged rollout), without uploading anything. Answers `202` with a new submission, `queued` (`state` `promoting`), whose `promoted_from` is this one; VibeView makes the change in Google Play shortly after and sends `submission.succeeded` or `submission.failed` for it. The release on the source track is left as it is; the release's name and notes are copied (`release_notes` replaces the notes). The promotion is made only while the release on the source track has one of the `expected_source_release_statuses` and holds only this version; it fails `move_not_allowed`, nothing changed, when the target track holds this version, another version's draft, staged or halted release (for now a version cannot be promoted onto a track where another version's release is unfinished; `error_summary` names it, the submission that put it there, and what to do), or a newer completed one. Google's refusal reads `submission_error`. While other changes of the app are in Google's review it fails `changes_in_review`, and a promotion Google wants sent for review from Play Console fails `review_required`, nothing changed. A release change of the promoted release is sent to the promotion's id. Only for a Google Play submission whose upload succeeded and whose version is still on its track, else 409 `submission_state_conflict`; the submission's own track is 422 `invalid_request` (`field` `track`); while the build has an upload or promotion queued or running, 409 `submission_in_progress` naming it; the key the submission was uploaded with gone is 404 `store_key_not_found`. An account of a test partner submits to `internal` only, so it cannot promote (403 `submission_not_allowed_on_test`). Takes one of the account's store calls (10 a minute). Allowed by a contract with the `submissions` capability. Send an `Idempotency-Key`: a retry with it replays the first answer and never promotes twice; another body with the same key is 422 `idempotency_key_reused`. Any other id is 404 `submission_not_found`.
+     */
+    post: operations['promote_submission'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/submissions/{public_id}/release-changes': {
     parameters: {
       query?: never;
@@ -4623,7 +4643,9 @@ export interface components {
     /**
      * ReleaseChange
      * @description A change of a Google Play submission's release on its track, after the upload.
-     *     `status` (an open set): `queued`, `running`, `succeeded`, `failed`. `requested`: what was asked.
+     *     `track`: the Google Play track it acts on, the submission's own (a promotion's is its target
+     *     track; to change a promoted release, send the change to the promotion's id). `status` (an open
+     *     set): `queued`, `running`, `succeeded`, `failed`. `requested`: what was asked.
      *     `previous`: the release as Google Play had it when VibeView read it in its edit (null only when
      *     it was never read). `unchanged`: the release already was as asked, so nothing was changed in
      *     Google Play. `review_resubmitted`: a halt only: other changes of the app were in Google's review,
@@ -4679,6 +4701,8 @@ export interface components {
       store_status_behind: boolean;
       /** Submission */
       submission: string;
+      /** Track */
+      track: string;
       /** Unchanged */
       unchanged: boolean;
     };
@@ -5547,12 +5571,13 @@ export interface components {
      *     Appstore). ``track``: the Google Play
      *     track it went to, `testflight` for the App Store, `amazon` for the Amazon Appstore (it has
      *     no track); null for a store without one.
-     *     ``status`` (an open set): `queued` (waiting to upload), `running` (uploading, or
-     *     the store is still processing it), `succeeded` (the store took it), `failed`,
+     *     ``status`` (an open set): `queued` (waiting to upload, or to be promoted), `running` (uploading
+     *     or promoting, or the store is still processing it), `succeeded` (the store took it), `failed`,
      *     `needs_action` (the store waits for the developer account's owner: ``needs_action_reason``
      *     says what for), `cancelled` (a TestFlight submission cancelled while its upload waited).
      *     ``state`` (an open
-     *     set): what the store did with it, in more detail: `uploading`, `submission_failed`,
+     *     set): what the store did with it, in more detail: `uploading`, `promoting` (a promotion not
+     *     finished yet), `submission_failed`,
      *     `released` (released to Internal testing), `draft` (a draft in Play Console),
      *     `not_sent` (saved in Play Console, not sent for review), `sent` (sent to another track,
      *     or as a staged rollout), `amazon_review` (sent for Amazon's review: ``status`` `succeeded`;
@@ -5574,7 +5599,12 @@ export interface components {
      *     (the Amazon app does not have exactly one binary VibeView can replace),
      *     `submission_error` (the store, or the
      *     request itself, refused it; ``error_summary`` says why), `internal` (VibeView's side
-     *     could not finish it; try again). ``amazon_key``: the name of the account's Amazon Appstore
+     *     could not finish it; try again), and for a promotion `move_not_allowed`, `release_not_found`,
+     *     `changes_in_review`, `review_required` and `busy` (as for a release change; a failed promotion
+     *     changed nothing in Google Play unless it is `store_unavailable` and ``error_summary`` says to
+     *     check Play Console). ``promoted_from``: for a promotion (a submission that sent an earlier
+     *     submission's version to another Google Play track, uploading nothing), that submission's id;
+     *     null for an upload. ``amazon_key``: the name of the account's Amazon Appstore
      *     key it named, null when it named none and for another store; ``amazon_app_id``: the app's
      *     Amazon App ID it went to (null for another store). ``play_key``: the name of the account's Google
      *     Play key it named, null when it named none (the account's only key, or the one named
@@ -5640,6 +5670,8 @@ export interface components {
       object: 'submission';
       /** Play Key */
       play_key: string | null;
+      /** Promoted From */
+      promoted_from: string | null;
       /** Release Notes */
       release_notes: string | null;
       /** Release Notes By Locale */
@@ -5824,6 +5856,46 @@ export interface components {
       status: string;
       /** Submission */
       submission: string;
+    };
+    /**
+     * SubmissionPromote
+     * @description Where the submission's version goes, and as what.
+     */
+    SubmissionPromote: {
+      /**
+       * Expected Source Release Statuses
+       * @description The statuses the release on the source track may have now for the promotion to be made (one or more of `draft`, `inProgress`, `halted`, `completed`, each once). When Google Play shows another status as the promotion runs, nothing is changed and the promotion fails `move_not_allowed`.
+       */
+      expected_source_release_statuses: ('draft' | 'inProgress' | 'halted' | 'completed')[];
+      /**
+       * Release Notes
+       * @description What's new in this release, in the app's default language; at most 500 characters. Left out: the notes of the release on the source track, as Google Play has them, are copied, and the submission then shows them.
+       */
+      release_notes?: string | null;
+      /**
+       * Release Notes By Locale
+       * @description What's new in other languages, as on `POST /submissions`: Google Play language code to that language's notes, at most 500 characters each and at most 50 languages. Needs `release_notes`. Each language must be on the app's store listing.
+       */
+      release_notes_by_locale?: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Release Status
+       * @description `completed`, `draft` or `inProgress` (a staged rollout, with `rollout`) on the target track. Required: unlike `POST /submissions` there is no default.
+       * @enum {string}
+       */
+      release_status: 'completed' | 'draft' | 'inProgress';
+      /**
+       * Rollout
+       * @description The fraction of users the staged rollout reaches, between 0 and 1 (exclusive), in steps of 0.0001 (0.01 %); required with `release_status` `inProgress`, and only with it.
+       */
+      rollout?: number | null;
+      /**
+       * Track
+       * @description The Google Play track to promote the version to: `internal`, `alpha`, `beta` or `production`, another track than the submission's own. An account of a test partner submits to `internal` only, so it cannot promote.
+       * @enum {string}
+       */
+      track: 'internal' | 'alpha' | 'beta' | 'production';
     };
     /**
      * SubmissionStoreStatus
@@ -10323,6 +10395,47 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SubmissionLog'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  promote_submission: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account. */
+        'VibeView-Account'?: string;
+        /** @description 1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer. */
+        'Idempotency-Key'?: string;
+      };
+      path: {
+        /** @example sub_0000000000 */
+        public_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmissionPromote'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Submission'];
         };
       };
       /** @description Error */

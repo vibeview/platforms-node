@@ -6510,7 +6510,7 @@
         "type": "object"
       },
       "ReleaseChange": {
-        "description": "A change of a Google Play submission's release on its track, after the upload.\n`status` (an open set): `queued`, `running`, `succeeded`, `failed`. `requested`: what was asked.\n`previous`: the release as Google Play had it when VibeView read it in its edit (null only when\nit was never read). `unchanged`: the release already was as asked, so nothing was changed in\nGoogle Play. `review_resubmitted`: a halt only: other changes of the app were in Google's review,\nand VibeView sent the halt with Google's instruction to cancel that review and send every pending\nchange for review again (on a failed change: Google may have done so). `succeeded`: Google\naccepted the change (under managed publishing it takes effect when it is published in Play\nConsole). `store_status_behind`: true on a succeeded change VibeView could not fully record when it\nended: the submission's `store_status` may still show the release as it was; VibeView retries writing\nthe release Google confirmed into it (no store read needed), and this turns false once it has.\n`failure_reason` (an open set; null unless `status` is `failed`): `account_unavailable`,\n`capability_disabled`, `store_key_not_found` (the key the submission was uploaded with is gone),\n`store_key_invalid`, `store_unavailable` (Google gave no usable answer; when VibeView may have\nsent the change, `error_summary` says to check Play Console first), `store_refused` (Google\nrefused it; `error_summary` has Google's words), `move_not_allowed` (the release as Google Play\nhas it cannot become what was asked: a status not in `expected_release_statuses`, a completed\nrelease to halt on a testing track, the version in several releases, an older version under a\nnewer completed release, a country-targeted rollout to complete), `release_not_found` (the\nversion is no longer on its track), `changes_in_review` (other changes of the app are in\nGoogle's review; only a halt is sent then), `review_required` (Google Play answered that the\napp's changes must be sent for review from Play Console), `busy` (another upload or change with\nthe same Google Play key held Google's edit for 30 minutes), `internal`. A failed change\nchanged nothing in Google Play, with one exception: `store_unavailable` when `error_summary`\nsays to check Play Console (a change VibeView sent but Google neither confirmed nor refused).\n`created` and `finished` are unix seconds.",
+        "description": "A change of a Google Play submission's release on its track, after the upload.\n`track`: the Google Play track it acts on, the submission's own (a promotion's is its target\ntrack; to change a promoted release, send the change to the promotion's id). `status` (an open\nset): `queued`, `running`, `succeeded`, `failed`. `requested`: what was asked.\n`previous`: the release as Google Play had it when VibeView read it in its edit (null only when\nit was never read). `unchanged`: the release already was as asked, so nothing was changed in\nGoogle Play. `review_resubmitted`: a halt only: other changes of the app were in Google's review,\nand VibeView sent the halt with Google's instruction to cancel that review and send every pending\nchange for review again (on a failed change: Google may have done so). `succeeded`: Google\naccepted the change (under managed publishing it takes effect when it is published in Play\nConsole). `store_status_behind`: true on a succeeded change VibeView could not fully record when it\nended: the submission's `store_status` may still show the release as it was; VibeView retries writing\nthe release Google confirmed into it (no store read needed), and this turns false once it has.\n`failure_reason` (an open set; null unless `status` is `failed`): `account_unavailable`,\n`capability_disabled`, `store_key_not_found` (the key the submission was uploaded with is gone),\n`store_key_invalid`, `store_unavailable` (Google gave no usable answer; when VibeView may have\nsent the change, `error_summary` says to check Play Console first), `store_refused` (Google\nrefused it; `error_summary` has Google's words), `move_not_allowed` (the release as Google Play\nhas it cannot become what was asked: a status not in `expected_release_statuses`, a completed\nrelease to halt on a testing track, the version in several releases, an older version under a\nnewer completed release, a country-targeted rollout to complete), `release_not_found` (the\nversion is no longer on its track), `changes_in_review` (other changes of the app are in\nGoogle's review; only a halt is sent then), `review_required` (Google Play answered that the\napp's changes must be sent for review from Play Console), `busy` (another upload or change with\nthe same Google Play key held Google's edit for 30 minutes), `internal`. A failed change\nchanged nothing in Google Play, with one exception: `store_unavailable` when `error_summary`\nsays to check Play Console (a change VibeView sent but Google neither confirmed nor refused).\n`created` and `finished` are unix seconds.",
         "properties": {
           "created": {
             "title": "Created",
@@ -6595,6 +6595,10 @@
             "title": "Submission",
             "type": "string"
           },
+          "track": {
+            "title": "Track",
+            "type": "string"
+          },
           "unchanged": {
             "title": "Unchanged",
             "type": "boolean"
@@ -6604,6 +6608,7 @@
           "object",
           "id",
           "submission",
+          "track",
           "status",
           "requested",
           "previous",
@@ -8356,7 +8361,7 @@
         "type": "object"
       },
       "Submission": {
-        "description": "A store submission of one of the account's builds. ``store`` (an open set): `play`\n(Google Play), `app_store` (App Store Connect and TestFlight), `amazon` (the Amazon\nAppstore). ``track``: the Google Play\ntrack it went to, `testflight` for the App Store, `amazon` for the Amazon Appstore (it has\nno track); null for a store without one.\n``status`` (an open set): `queued` (waiting to upload), `running` (uploading, or\nthe store is still processing it), `succeeded` (the store took it), `failed`,\n`needs_action` (the store waits for the developer account's owner: ``needs_action_reason``\nsays what for), `cancelled` (a TestFlight submission cancelled while its upload waited).\n``state`` (an open\nset): what the store did with it, in more detail: `uploading`, `submission_failed`,\n`released` (released to Internal testing), `draft` (a draft in Play Console),\n`not_sent` (saved in Play Console, not sent for review), `sent` (sent to another track,\nor as a staged rollout), `amazon_review` (sent for Amazon's review: ``status`` `succeeded`;\nAmazon's API tells nothing after that, so the review's outcome is in the Amazon Developer\nConsole), for the App Store `uploaded` (in TestFlight, sent to no group),\n`processing`, `distributing`, `in_review` (in Beta App Review), `waiting_on_apple`,\n`available` (its groups' testers can install it), `needs_action`, `distribution_failed`,\n`stopped`, `cancelled`, and more that other stores add; treat an unknown one by its\n``status``. ``failure_reason`` (an open set; null unless ``status`` is `failed`):\n`store_key_not_found` (the store key it named was deleted), `account_unavailable`,\n`capability_disabled`, `submission_not_allowed_on_test` (a TestFlight group is external\nnow and the account's partner is a test partner), `apple_app_not_found`,\n`apple_agreement_required`, `store_key_invalid`, `store_unavailable` (a TestFlight submission\nwas not through its upload 7 days after it first waited, for that reason), `beta_group_not_found`\n(a build sent when it succeeded named a TestFlight group the app does not have),\n`amazon_app_not_found` (the Amazon App ID is not one the key's developer account has),\n`amazon_edit_in_progress` (the app has an edit open in the Amazon Developer Console that\nVibeView did not make, or it changed while VibeView worked on it), `amazon_binary_unsupported`\n(the Amazon app does not have exactly one binary VibeView can replace),\n`submission_error` (the store, or the\nrequest itself, refused it; ``error_summary`` says why), `internal` (VibeView's side\ncould not finish it; try again). ``amazon_key``: the name of the account's Amazon Appstore\nkey it named, null when it named none and for another store; ``amazon_app_id``: the app's\nAmazon App ID it went to (null for another store). ``play_key``: the name of the account's Google\nPlay key it named, null when it named none (the account's only key, or the one named\n`play`, signs it). ``version_code`` and ``version_name``: the version sent to the\nstore (read from the build's file when it is submitted, confirmed by the store's\nanswer), null when unknown; for the App Store ``version_name`` is the build's version\nand ``build_number`` its build number. ``asc_key``: the name of the App Store Connect\nkey it uploads with. ``beta_groups``: the TestFlight groups it goes to (empty: uploaded\nto no group; null for another store). ``release_notes``: the notes sent with it (What to\nTest for TestFlight), in the app's default language; ``release_notes_by_locale``: the notes\nin other languages, by language code (trimmed; null when none). ``release_notes_not_added``:\nfor TestFlight, the languages of ``release_notes_by_locale`` App Store Connect did not set\nfor the build (refused for the build, or the app's primary language); the submission still\ngoes on. Null until What to Test is set, when every language was set, and\nfor Google Play (which fails the submission instead). ``export_compliance``: the\nTestFlight export-compliance answer and its source, null while there is none.\n``needs_action_reason`` (an open set; null unless ``status`` is `needs_action`):\n`apple_app_not_found`, `apple_agreement_required`, `store_key_invalid`, `store_key_not_found`,\n`store_key_insufficient_role`, `store_unavailable`, `store_refused`, `store_processing_delayed`,\n`export_compliance_required`, `export_compliance_documents_required`, `release_notes_required`,\n`beta_test_information_required`, `beta_review_contact_required`, `beta_review_in_progress`,\n`beta_review_rejected` (what each asks of the developer account: the publishing guide).\n``store_status``: what the store says about it after its upload succeeded (Google Play,\nTestFlight), null until the store reported it and for a store that reports nothing (the\nAmazon Appstore). ``created`` and ``finished`` are unix seconds. Every `needs_action_reason` and `failure_reason` known today is listed in `x-vibeview-submission-reasons`; new values may be added.",
+        "description": "A store submission of one of the account's builds. ``store`` (an open set): `play`\n(Google Play), `app_store` (App Store Connect and TestFlight), `amazon` (the Amazon\nAppstore). ``track``: the Google Play\ntrack it went to, `testflight` for the App Store, `amazon` for the Amazon Appstore (it has\nno track); null for a store without one.\n``status`` (an open set): `queued` (waiting to upload, or to be promoted), `running` (uploading\nor promoting, or the store is still processing it), `succeeded` (the store took it), `failed`,\n`needs_action` (the store waits for the developer account's owner: ``needs_action_reason``\nsays what for), `cancelled` (a TestFlight submission cancelled while its upload waited).\n``state`` (an open\nset): what the store did with it, in more detail: `uploading`, `promoting` (a promotion not\nfinished yet), `submission_failed`,\n`released` (released to Internal testing), `draft` (a draft in Play Console),\n`not_sent` (saved in Play Console, not sent for review), `sent` (sent to another track,\nor as a staged rollout), `amazon_review` (sent for Amazon's review: ``status`` `succeeded`;\nAmazon's API tells nothing after that, so the review's outcome is in the Amazon Developer\nConsole), for the App Store `uploaded` (in TestFlight, sent to no group),\n`processing`, `distributing`, `in_review` (in Beta App Review), `waiting_on_apple`,\n`available` (its groups' testers can install it), `needs_action`, `distribution_failed`,\n`stopped`, `cancelled`, and more that other stores add; treat an unknown one by its\n``status``. ``failure_reason`` (an open set; null unless ``status`` is `failed`):\n`store_key_not_found` (the store key it named was deleted), `account_unavailable`,\n`capability_disabled`, `submission_not_allowed_on_test` (a TestFlight group is external\nnow and the account's partner is a test partner), `apple_app_not_found`,\n`apple_agreement_required`, `store_key_invalid`, `store_unavailable` (a TestFlight submission\nwas not through its upload 7 days after it first waited, for that reason), `beta_group_not_found`\n(a build sent when it succeeded named a TestFlight group the app does not have),\n`amazon_app_not_found` (the Amazon App ID is not one the key's developer account has),\n`amazon_edit_in_progress` (the app has an edit open in the Amazon Developer Console that\nVibeView did not make, or it changed while VibeView worked on it), `amazon_binary_unsupported`\n(the Amazon app does not have exactly one binary VibeView can replace),\n`submission_error` (the store, or the\nrequest itself, refused it; ``error_summary`` says why), `internal` (VibeView's side\ncould not finish it; try again), and for a promotion `move_not_allowed`, `release_not_found`,\n`changes_in_review`, `review_required` and `busy` (as for a release change; a failed promotion\nchanged nothing in Google Play unless it is `store_unavailable` and ``error_summary`` says to\ncheck Play Console). ``promoted_from``: for a promotion (a submission that sent an earlier\nsubmission's version to another Google Play track, uploading nothing), that submission's id;\nnull for an upload. ``amazon_key``: the name of the account's Amazon Appstore\nkey it named, null when it named none and for another store; ``amazon_app_id``: the app's\nAmazon App ID it went to (null for another store). ``play_key``: the name of the account's Google\nPlay key it named, null when it named none (the account's only key, or the one named\n`play`, signs it). ``version_code`` and ``version_name``: the version sent to the\nstore (read from the build's file when it is submitted, confirmed by the store's\nanswer), null when unknown; for the App Store ``version_name`` is the build's version\nand ``build_number`` its build number. ``asc_key``: the name of the App Store Connect\nkey it uploads with. ``beta_groups``: the TestFlight groups it goes to (empty: uploaded\nto no group; null for another store). ``release_notes``: the notes sent with it (What to\nTest for TestFlight), in the app's default language; ``release_notes_by_locale``: the notes\nin other languages, by language code (trimmed; null when none). ``release_notes_not_added``:\nfor TestFlight, the languages of ``release_notes_by_locale`` App Store Connect did not set\nfor the build (refused for the build, or the app's primary language); the submission still\ngoes on. Null until What to Test is set, when every language was set, and\nfor Google Play (which fails the submission instead). ``export_compliance``: the\nTestFlight export-compliance answer and its source, null while there is none.\n``needs_action_reason`` (an open set; null unless ``status`` is `needs_action`):\n`apple_app_not_found`, `apple_agreement_required`, `store_key_invalid`, `store_key_not_found`,\n`store_key_insufficient_role`, `store_unavailable`, `store_refused`, `store_processing_delayed`,\n`export_compliance_required`, `export_compliance_documents_required`, `release_notes_required`,\n`beta_test_information_required`, `beta_review_contact_required`, `beta_review_in_progress`,\n`beta_review_rejected` (what each asks of the developer account: the publishing guide).\n``store_status``: what the store says about it after its upload succeeded (Google Play,\nTestFlight), null until the store reported it and for a store that reports nothing (the\nAmazon Appstore). ``created`` and ``finished`` are unix seconds. Every `needs_action_reason` and `failure_reason` known today is listed in `x-vibeview-submission-reasons`; new values may be added.",
         "properties": {
           "amazon_app_id": {
             "anyOf": [
@@ -8524,6 +8529,17 @@
             ],
             "title": "Play Key"
           },
+          "promoted_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted From"
+          },
           "release_notes": {
             "anyOf": [
               {
@@ -8642,6 +8658,7 @@
           "needs_action_reason",
           "build_number",
           "store_status",
+          "promoted_from",
           "created",
           "finished",
           "livemode",
@@ -8660,8 +8677,13 @@
             "apple_agreement_required",
             "apple_app_not_found",
             "beta_group_not_found",
+            "busy",
             "capability_disabled",
+            "changes_in_review",
             "internal",
+            "move_not_allowed",
+            "release_not_found",
+            "review_required",
             "store_key_invalid",
             "store_key_not_found",
             "store_unavailable",
@@ -9015,6 +9037,100 @@
           "livemode"
         ],
         "title": "SubmissionLog",
+        "type": "object"
+      },
+      "SubmissionPromote": {
+        "additionalProperties": false,
+        "description": "Where the submission's version goes, and as what.",
+        "properties": {
+          "expected_source_release_statuses": {
+            "description": "The statuses the release on the source track may have now for the promotion to be made (one or more of `draft`, `inProgress`, `halted`, `completed`, each once). When Google Play shows another status as the promotion runs, nothing is changed and the promotion fails `move_not_allowed`.",
+            "items": {
+              "enum": [
+                "draft",
+                "inProgress",
+                "halted",
+                "completed"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Expected Source Release Statuses",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "release_notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What's new in this release, in the app's default language; at most 500 characters. Left out: the notes of the release on the source track, as Google Play has them, are copied, and the submission then shows them.",
+            "title": "Release Notes"
+          },
+          "release_notes_by_locale": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What's new in other languages, as on `POST /submissions`: Google Play language code to that language's notes, at most 500 characters each and at most 50 languages. Needs `release_notes`. Each language must be on the app's store listing.",
+            "maxProperties": 50,
+            "title": "Release Notes By Locale"
+          },
+          "release_status": {
+            "description": "`completed`, `draft` or `inProgress` (a staged rollout, with `rollout`) on the target track. Required: unlike `POST /submissions` there is no default.",
+            "enum": [
+              "completed",
+              "draft",
+              "inProgress"
+            ],
+            "title": "Release Status",
+            "type": "string"
+          },
+          "rollout": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fraction of users the staged rollout reaches, between 0 and 1 (exclusive), in steps of 0.0001 (0.01 %); required with `release_status` `inProgress`, and only with it.",
+            "title": "Rollout"
+          },
+          "track": {
+            "description": "The Google Play track to promote the version to: `internal`, `alpha`, `beta` or `production`, another track than the submission's own. An account of a test partner submits to `internal` only, so it cannot promote.",
+            "enum": [
+              "internal",
+              "alpha",
+              "beta",
+              "production"
+            ],
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "release_status",
+          "expected_source_release_statuses"
+        ],
+        "title": "SubmissionPromote",
         "type": "object"
       },
       "SubmissionStoreStatus": {
@@ -17811,6 +17927,87 @@
         ],
         "summary": "Read a submission's log",
         "x-required-scope": "submissions:read"
+      }
+    },
+    "/api/v1/submissions/{public_id}/promote": {
+      "post": {
+        "description": "Sends the version of one of the account's Google Play submissions to another track of the app (`track`), as `release_status` (required: there is no default; with `rollout` for a staged rollout), without uploading anything. Answers `202` with a new submission, `queued` (`state` `promoting`), whose `promoted_from` is this one; VibeView makes the change in Google Play shortly after and sends `submission.succeeded` or `submission.failed` for it. The release on the source track is left as it is; the release's name and notes are copied (`release_notes` replaces the notes). The promotion is made only while the release on the source track has one of the `expected_source_release_statuses` and holds only this version; it fails `move_not_allowed`, nothing changed, when the target track holds this version, another version's draft, staged or halted release (for now a version cannot be promoted onto a track where another version's release is unfinished; `error_summary` names it, the submission that put it there, and what to do), or a newer completed one. Google's refusal reads `submission_error`. While other changes of the app are in Google's review it fails `changes_in_review`, and a promotion Google wants sent for review from Play Console fails `review_required`, nothing changed. A release change of the promoted release is sent to the promotion's id. Only for a Google Play submission whose upload succeeded and whose version is still on its track, else 409 `submission_state_conflict`; the submission's own track is 422 `invalid_request` (`field` `track`); while the build has an upload or promotion queued or running, 409 `submission_in_progress` naming it; the key the submission was uploaded with gone is 404 `store_key_not_found`. An account of a test partner submits to `internal` only, so it cannot promote (403 `submission_not_allowed_on_test`). Takes one of the account's store calls (10 a minute). Allowed by a contract with the `submissions` capability. Send an `Idempotency-Key`: a retry with it replays the first answer and never promotes twice; another body with the same key is 422 `idempotency_key_reused`. Any other id is 404 `submission_not_found`.",
+        "operationId": "promote_submission",
+        "parameters": [
+          {
+            "example": "sub_0000000000",
+            "in": "path",
+            "name": "public_id",
+            "required": true,
+            "schema": {
+              "title": "Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The account this request acts in (`org_...`). Required with a partner key; with an access token, optional and, when sent, its own account.",
+            "in": "header",
+            "name": "VibeView-Account",
+            "required": false,
+            "schema": {
+              "example": "org_0000000000000000",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 255 visible ASCII characters; a repeat within 24 hours replays the answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmissionPromote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "PartnerKey": []
+          },
+          {
+            "AccessToken": []
+          }
+        ],
+        "summary": "Promote a Google Play submission to another track",
+        "x-required-scope": "submissions:write"
       }
     },
     "/api/v1/submissions/{public_id}/release-changes": {

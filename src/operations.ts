@@ -354,6 +354,10 @@ export const OPERATIONS = {
     '/submissions/{public_id}/release-changes/{rlc_id}',
     inAccount,
   ),
+  promote_submission: op('promote_submission', 'POST', '/submissions/{public_id}/promote', {
+    ...inAccount,
+    ...keyed,
+  }),
   // The app's TestFlight settings: PUTs the API documents as safe to repeat.
   set_app_export_compliance: op(
     'set_app_export_compliance',

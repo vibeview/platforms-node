@@ -34,6 +34,7 @@ const submission: Submission = {
     checked: 1764072400,
     following: true,
   },
+  promoted_from: null,
   created: 1764072000,
   finished: 1764072190,
   livemode: false,

@@ -910,6 +910,8 @@ import { VibeView } from '@vibeview/platforms';
 
 const vibeview = new VibeView({ apiKey: process.env.VIBEVIEW_KEY });
 const customer = vibeview.withAccount('org_2f9c0a7d41e3b856');
+// A change acts on that submission's own track (`change.track`): to change a promoted release,
+// send it to the promotion's id.
 const change = await customer.submissions.createReleaseChange('sub_4k2m9q7x1d', {
   release_status: 'halted',
   // Halt whatever is live (a completed release halts on the production track only); else nothing changes.
@@ -923,6 +925,27 @@ await customer.submissions.createReleaseChange('sub_4k2m9q7x1d', {
   rollout: 0.3,
   expected_release_statuses: ['halted'],
 });
+```
+
+`submissions.promote` sends a succeeded Google Play submission's version to another track of the
+app without uploading anything, and answers a new submission, `queued`, whose `promoted_from` is
+the first one; it ends with `submission.succeeded` or `submission.failed`. The release on the
+source track is left as it is. `expected_source_release_statuses` is required, as above; without
+`release_notes` the source release's notes are copied. While it runs its `state` is `promoting`.
+
+```ts
+import { VibeView } from '@vibeview/platforms';
+
+const customer = new VibeView({ apiKey: process.env.VIBEVIEW_KEY }).withAccount(
+  'org_2f9c0a7d41e3b856',
+);
+const promotion = await customer.submissions.promote('sub_4k2m9q7x1d', {
+  track: 'production',
+  release_status: 'inProgress',
+  rollout: 0.1,
+  expected_source_release_statuses: ['completed'],
+});
+console.log(promotion.promoted_from); // 'sub_4k2m9q7x1d'
 ```
 
 ## Errors
@@ -992,7 +1015,8 @@ Only a call that is safe to repeat is retried:
   `sessions.collab.update`, `playKeys.upload`, `appStoreKeys.upload`, `amazonKeys.upload`, `signingCredentials.upload`,
   `signingCredentials.generate`, `buildVariables.set`, `buildVariables.upload`,
   `builds.createFromTemplate`, `builds.createFromSource`, `submissions.create`,
-  `submissions.addTestflightGroups`, `submissions.createReleaseChange`, `testflight.createGroup`,
+  `submissions.addTestflightGroups`, `submissions.createReleaseChange`, `submissions.promote`,
+  `testflight.createGroup`,
   `appEmbedKeys.create` and `appEmbedKeys.rotateSecret`.
   The client sends a key with each, the same one on every retry, so a retry never acts twice;
   pass `idempotencyKey` to choose it yourself. No other call takes one.

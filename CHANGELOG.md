@@ -7,6 +7,18 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-16
+
+### Added
+
+- Google Play promotions: `submissions.promote` sends a succeeded Google Play submission's version
+  to another track without uploading anything (a new submission, `queued`, whose new member
+  `promoted_from` names the first one; `null` on every other submission), made only while the
+  source release has one of the required `expected_source_release_statuses`; and the failure
+  reasons `move_not_allowed`, `release_not_found`, `changes_in_review`, `review_required` and `busy`
+  on a submission, whose `state` reads `promoting` while it runs; `track` on the `release_change`
+  object (the track the change acts on, its submission's own).
+
 ## [0.26.0] - 2026-12-16
 
 ### Added

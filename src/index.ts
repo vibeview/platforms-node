@@ -172,6 +172,7 @@ export type {
   ReleaseChange,
   ReleaseChangeCreateParams,
   ReleaseChangeListParams,
+  SubmissionPromoteParams,
   AppExportCompliance,
   AppTestflight,
   AppTestflightParams,

@@ -229,6 +229,16 @@ export const METHODS: Record<string, [string, (c: VibeView) => Promise<unknown>]
     'submissions.retrieveReleaseChange',
     (c) => c.submissions.retrieveReleaseChange('sub_1', 'rlc_1'),
   ],
+  promote_submission: [
+    'submissions.promote',
+    (c) =>
+      c.submissions.promote('sub_1', {
+        track: 'production',
+        release_status: 'inProgress',
+        rollout: 0.1,
+        expected_source_release_statuses: ['completed'],
+      }),
+  ],
   get_app_testflight: ['testflight.retrieve', (c) => c.testflight.retrieve('app_1')],
   set_app_beta_test_information: [
     'testflight.setTestInformation',
