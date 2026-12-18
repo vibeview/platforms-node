@@ -1228,7 +1228,7 @@ delivery signed with either one verifies.
 ## Answers
 
 Every answer is the API's JSON object as it was sent (field names as in the
-[API reference](https://vibeview.io/docs/platforms/api-reference)). Each also has a
+[Platforms API reference](https://vibeview.io/docs/platforms/api-reference)). Each also has a
 non-enumerable `lastResponse` (`requestId`, `status`, `headers`): quote the `requestId` when
 you contact support.
 

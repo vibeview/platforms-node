@@ -6218,8 +6218,8 @@ export interface components {
      *     ``result.found`` false and a ``message``. ``logs`` is ``ok`` false with a
      *     ``message`` when the app's log is not available.
      *
-     *     ``result`` is the tool's own answer: for ``screenshot`` a string, an inline data URL
-     *     (``data:image/png;base64,...``), or with ``args.preview: true`` an object
+     *     ``result`` is the tool's own answer: for ``screenshot`` (when ``ok`` is true) a
+     *     string, an inline data URL (``data:image/png;base64,...``), or with ``args.preview: true`` an object
      *     ``{image, preview: {data_url, mime_type, width, height, bytes}}``; null for
      *     ``ui_tree``; an object for every other tool. ``observation`` is the screen after the
      *     tool (``kind`` ``full``, ``diff``, ``unchanged`` or ``unavailable``, and ``text``),
@@ -6236,8 +6236,11 @@ export interface components {
      *     the tool would open another app or leave it, such as ``press_button`` home, or a link on
      *     iOS), ``app_not_in_front`` (the session's app is not in front on the device right now:
      *     input resumes once it is back; on a session that stays in its app, phones and tablets
-     *     included, this refusal read ``action_failed`` before), ``action_failed`` (any other
-     *     refusal). Its sentence is in the result's text.
+     *     included, this refusal read ``action_failed`` before), ``capture_refused`` (a
+     *     ``screenshot`` of a screen the app keeps out of screenshots, such as a PIN or payment
+     *     screen on Android 13 and 14: no image, read the screen with ``ui_tree``; before, this
+     *     was ``ok`` true with an empty data URL, ``data:image/png;base64,``),
+     *     ``action_failed`` (any other refusal). Its sentence is in the result's text.
      */
     ToolResultOut: {
       idle_warning: components['schemas']['ToolIdleWarning'] | null;

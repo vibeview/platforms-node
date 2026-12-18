@@ -7,6 +7,15 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-17
+
+### Changed
+
+- The tool result `reason` `capture_refused`: a `screenshot` of a screen the app keeps out of
+  screenshots (such as a PIN or payment screen on Android 13 and 14) is `ok` false with this
+  reason; read the screen with `ui_tree`. Before, it was `ok` true with an empty data URL
+  (`data:image/png;base64,`). No type changes.
+
 ## [0.28.0] - 2026-12-17
 
 ### Added
