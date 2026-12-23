@@ -7,6 +7,14 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.28.2] - 2026-12-22
+
+### Changed
+
+- The tool result `reason` `capture_refused` also covers Android 15 and later: a `screenshot` of
+  a screen the app keeps out of screenshots is `ok` false with this reason; read the screen with
+  `ui_tree`. Before, it was `ok` true with a black picture. No type changes.
+
 ## [0.28.1] - 2026-12-17
 
 ### Changed

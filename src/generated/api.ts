@@ -1247,7 +1247,7 @@ export interface paths {
      *     - `tap`: tap an element by ref.
      *     - `tap_coordinates`: tap at screen coordinates.
      *     - `long_press`: press and hold an element or a point.
-     *     - `swipe`: swipe in a direction or between two points.
+     *     - `swipe`: swipe in a direction (the content to bring into view: `down` shows what is below).
      *     - `scroll_until_visible`: scroll until a text or id is on screen.
      *     - `gesture_preset`: one of a fixed set of gestures.
      *     - `drag`: drag from one point to another.
@@ -1908,7 +1908,6 @@ export interface components {
        * Object
        * @default access_token
        * @constant
-       * @enum {string}
        */
       object?: 'access_token';
       /** Scopes */
@@ -1926,14 +1925,12 @@ export interface components {
        * Object
        * @default access_token
        * @constant
-       * @enum {string}
        */
       object?: 'access_token';
       /**
        * Revoked
        * @default true
        * @constant
-       * @enum {boolean}
        */
       revoked?: true;
     };
@@ -1950,7 +1947,9 @@ export interface components {
        */
       external_ref: string;
       /** Limits */
-      limits?: Record<string, unknown> | null;
+      limits?: {
+        [key: string]: unknown;
+      } | null;
       /**
        * Period Anchor Day
        * @description The day of month (UTC) the account's periods start on, 1 to 31; in a month without that day, the month's last day. The account's monthly limits reset at the start of each period. Defaults to the UTC day of month the account is created.
@@ -1977,7 +1976,6 @@ export interface components {
        * Object
        * @default account
        * @constant
-       * @enum {string}
        */
       object?: 'account';
       /** @description The account's current period (unix seconds, `end` exclusive): what its monthly limits count in. */
@@ -2045,7 +2043,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -2068,7 +2065,6 @@ export interface components {
        * Object
        * @default account
        * @constant
-       * @enum {string}
        */
       object?: 'account';
       /** @description The account's current period (unix seconds, `end` exclusive): what its monthly limits count in. */
@@ -2104,7 +2100,9 @@ export interface components {
       /** @description Set what is left of the extra streaming minutes, extra build minutes and extra Mac build minutes in the current period (at least one). 409 `extra_not_applicable` for `streaming_minutes` while `streaming_minutes_per_month` is `"unlimited"`. */
       extra?: components['schemas']['ExtraUpdate'];
       /** Limits */
-      limits?: Record<string, unknown> | null;
+      limits?: {
+        [key: string]: unknown;
+      } | null;
       /**
        * Period Anchor Day
        * @description The day of month (UTC) the account's periods start on, 1 to 31; in a month without that day, the month's last day. The account's monthly limits reset at the start of each period. A change ends the current period at the next occurrence of the new day (its start is kept); 409 `period_change_blocked` while a session or build that started before the period current after the change (today, for a change to today's day) is still running.
@@ -2130,7 +2128,6 @@ export interface components {
        * Object
        * @default account
        * @constant
-       * @enum {string}
        */
       object?: 'account';
       /** @description The account's current period (unix seconds, `end` exclusive): what its monthly limits count in. */
@@ -2176,7 +2173,6 @@ export interface components {
        * Object
        * @default store_key
        * @constant
-       * @enum {string}
        */
       object: 'store_key';
       /** Store */
@@ -2192,7 +2188,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -2249,7 +2244,6 @@ export interface components {
        * Store
        * @description `amazon`: the build goes to the Amazon Appstore and straight to Amazon's review; Amazon publishes it once approved. Only for an Android or Android TV build whose file is an `.apk`. Not for an account of a test partner (Amazon has no test track).
        * @constant
-       * @enum {string}
        */
       store: 'amazon';
     };
@@ -2278,7 +2272,6 @@ export interface components {
        * Store
        * @description `amazon`: the build goes to the Amazon Appstore and straight to Amazon's review; Amazon publishes it once approved. Only for an Android or Android TV build whose file is an `.apk`. Not for an account of a test partner (Amazon has no test track).
        * @constant
-       * @enum {string}
        */
       store: 'amazon';
     };
@@ -2312,7 +2305,6 @@ export interface components {
        * Object
        * @default app
        * @constant
-       * @enum {string}
        */
       object: 'app';
       /** Package Name */
@@ -2366,7 +2358,6 @@ export interface components {
        * Object
        * @default app_build
        * @constant
-       * @enum {string}
        */
       object: 'app_build';
       /** Runnable */
@@ -2386,7 +2377,6 @@ export interface components {
        * Deleted
        * @default true
        * @constant
-       * @enum {boolean}
        */
       deleted?: true;
       /** Id */
@@ -2395,7 +2385,6 @@ export interface components {
        * Object
        * @default app_build
        * @constant
-       * @enum {string}
        */
       object?: 'app_build';
     };
@@ -2409,7 +2398,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -2441,7 +2429,6 @@ export interface components {
        * Deleted
        * @default true
        * @constant
-       * @enum {boolean}
        */
       deleted?: true;
       /** Id */
@@ -2450,7 +2437,6 @@ export interface components {
        * Object
        * @default app
        * @constant
-       * @enum {string}
        */
       object?: 'app';
     };
@@ -2488,7 +2474,6 @@ export interface components {
        * Object
        * @default app_export_compliance
        * @constant
-       * @enum {string}
        */
       object: 'app_export_compliance';
       /** Resumed Submissions */
@@ -2512,7 +2497,9 @@ export interface components {
        * Launch Params
        * @description A flat JSON object handed to the app when it is opened. Not accepted for a Samsung TV session: 422 `invalid_request`.
        */
-      launch_params?: Record<string, unknown> | null;
+      launch_params?: {
+        [key: string]: unknown;
+      } | null;
       /**
        * Package Name
        * @description The app's bundle id or package name.
@@ -2528,7 +2515,6 @@ export interface components {
        * Object
        * @default app_launch
        * @constant
-       * @enum {string}
        */
       object: 'app_launch';
       /** Package Name */
@@ -2546,7 +2532,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -2600,7 +2585,6 @@ export interface components {
        * Object
        * @default store_key
        * @constant
-       * @enum {string}
        */
       object: 'store_key';
       /** Store */
@@ -2648,7 +2632,6 @@ export interface components {
        * Object
        * @default store_key_check
        * @constant
-       * @enum {string}
        */
       object: 'store_key_check';
       /** Status */
@@ -2666,7 +2649,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -2736,7 +2718,6 @@ export interface components {
        * Store
        * @description `app_store`: the build goes to App Store Connect and TestFlight. Only for an iOS or Apple TV build; an Android build is sent without `store`, to Google Play.
        * @constant
-       * @enum {string}
        */
       store: 'app_store';
       /**
@@ -2777,7 +2758,6 @@ export interface components {
        * Store
        * @description `app_store`: the build goes to App Store Connect and TestFlight. Only for an iOS or Apple TV build; an Android build is sent without `store`, to Google Play.
        * @constant
-       * @enum {string}
        */
       store: 'app_store';
       /**
@@ -2806,7 +2786,6 @@ export interface components {
        * Object
        * @default app_testflight
        * @constant
-       * @enum {string}
        */
       object: 'app_testflight';
       /** Primary Locale */
@@ -2871,7 +2850,6 @@ export interface components {
        * Object
        * @default app_version
        * @constant
-       * @enum {string}
        */
       object: 'app_version';
       /** Platform */
@@ -2889,7 +2867,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -2932,7 +2909,6 @@ export interface components {
        * Object
        * @default beta_review_contact
        * @constant
-       * @enum {string}
        */
       object: 'beta_review_contact';
       /** Phone */
@@ -3041,7 +3017,6 @@ export interface components {
        * Object
        * @default build
        * @constant
-       * @enum {string}
        */
       object: 'build';
       period: components['schemas']['BuildPeriod'] | null;
@@ -3194,7 +3169,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -3216,7 +3190,6 @@ export interface components {
        * Object
        * @default build_log
        * @constant
-       * @enum {string}
        */
       object: 'build_log';
       /** Offset */
@@ -3376,7 +3349,6 @@ export interface components {
        * Object
        * @default build_variable
        * @constant
-       * @enum {string}
        */
       object: 'build_variable';
       /** Profile */
@@ -3394,7 +3366,6 @@ export interface components {
        * Deleted
        * @default true
        * @constant
-       * @enum {boolean}
        */
       deleted?: true;
       /** Id */
@@ -3403,7 +3374,6 @@ export interface components {
        * Object
        * @default build_variable
        * @constant
-       * @enum {string}
        */
       object?: 'build_variable';
     };
@@ -3456,7 +3426,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -3579,7 +3548,6 @@ export interface components {
        * Object
        * @default collab_credential
        * @constant
-       * @enum {string}
        */
       object: 'collab_credential';
       /** Role */
@@ -3613,7 +3581,6 @@ export interface components {
        * Object
        * @default collab_status
        * @constant
-       * @enum {string}
        */
       object: 'collab_status';
       /** Session */
@@ -3676,7 +3643,6 @@ export interface components {
        * Object
        * @default contract
        * @constant
-       * @enum {string}
        */
       object?: 'contract';
       /** Partner */
@@ -3720,7 +3686,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -3747,7 +3712,6 @@ export interface components {
        * Object
        * @default device
        * @constant
-       * @enum {string}
        */
       object: 'device';
       /**
@@ -3910,7 +3874,9 @@ export interface components {
       /** Expiry */
       expiry?: components['schemas']['EventExpiry'];
       /** Object */
-      object: Record<string, unknown>;
+      object: {
+        [key: string]: unknown;
+      };
       previous_store_status?: components['schemas']['EventPreviousStoreStatus'] | null;
       /** Reason */
       reason?: string;
@@ -3946,7 +3912,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -3971,7 +3936,6 @@ export interface components {
        * Object
        * @default event
        * @constant
-       * @enum {string}
        */
       object?: 'event';
       /** Partner */
@@ -4178,7 +4142,6 @@ export interface components {
        * Object
        * @default invoice
        * @constant
-       * @enum {string}
        */
       object?: 'invoice';
       /**
@@ -4357,7 +4320,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -4452,7 +4414,6 @@ export interface components {
        * Object
        * @default embed_key
        * @constant
-       * @enum {string}
        */
       object?: 'embed_key';
       /** Platform */
@@ -4466,7 +4427,6 @@ export interface components {
        * Deleted
        * @default true
        * @constant
-       * @enum {boolean}
        */
       deleted?: true;
       /** Id */
@@ -4475,7 +4435,6 @@ export interface components {
        * Object
        * @default embed_key
        * @constant
-       * @enum {string}
        */
       object?: 'embed_key';
     };
@@ -4489,7 +4448,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -4518,7 +4476,6 @@ export interface components {
        * Object
        * @default embed_key
        * @constant
-       * @enum {string}
        */
       object?: 'embed_key';
       /** Platform */
@@ -4563,7 +4520,6 @@ export interface components {
        * Object
        * @default partner
        * @constant
-       * @enum {string}
        */
       object?: 'partner';
     };
@@ -4608,7 +4564,6 @@ export interface components {
       /**
        * Type
        * @constant
-       * @enum {string}
        */
       type: 'trusted_publisher';
     };
@@ -4618,14 +4573,12 @@ export interface components {
        * Object
        * @default publisher_credential
        * @constant
-       * @enum {string}
        */
       object?: 'publisher_credential';
       /**
        * Revoked
        * @default true
        * @constant
-       * @enum {boolean}
        */
       revoked?: true;
       /** Trusted Publisher */
@@ -4694,7 +4647,6 @@ export interface components {
        * Object
        * @default release_change
        * @constant
-       * @enum {string}
        */
       object: 'release_change';
       previous: components['schemas']['ReleaseChangeRelease'] | null;
@@ -4744,7 +4696,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -4781,12 +4732,17 @@ export interface components {
      *     in its app (`confined` true), a button or key that leaves the app (HOME, APP_SWITCH,
      *     RECENTS, LOCK, SIDE_BUTTON, SIRI, APPLE_PAY) is refused (409 `app_not_in_session`).
      *
-     *     TV remotes (`button` or `keycode`, any case): every TV takes DPAD_UP, DPAD_DOWN,
-     *     DPAD_LEFT, DPAD_RIGHT, DPAD_CENTER (also ENTER) and BACK. A Roku also takes, as
+     *     TV remotes (`button` in any case, or `keycode` in capitals): every TV takes DPAD_UP,
+     *     DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT, DPAD_CENTER and BACK. ENTER presses OK too, except on
+     *     an Android TV, where it is the keyboard's Enter, and an Apple TV, where it is the
+     *     keyboard's Return (`keycode` only). A Roku also takes, as
      *     `button`, up, down, left, right, select, ok, back, backspace, play, playpause, rewind,
      *     forward, replay and info. A Samsung or LG TV also takes OK, SELECT, PLAY, PAUSE,
-     *     PLAYPAUSE, REWIND and FORWARD. The TV's own system keys (Home, Menu, power, volume,
-     *     input, channel, settings) are never sent to it.
+     *     PLAYPAUSE, REWIND, FORWARD, DIGIT_0 to DIGIT_9, RED, GREEN, YELLOW and BLUE; a Samsung
+     *     or LG TV's own system keys (Home, Menu, power, volume, input, channel, settings) are
+     *     never sent to it. An Android TV also takes MENU, PLAY, PAUSE, PLAYPAUSE, REWIND, FORWARD,
+     *     DIGIT_0 to DIGIT_9, RED, GREEN, YELLOW, BLUE, BOOKMARK, INFO, CHANNEL_UP and
+     *     CHANNEL_DOWN. An Apple TV also takes MENU and PLAYPAUSE.
      */
     SessionControl: {
       /**
@@ -4851,7 +4807,6 @@ export interface components {
        * Object
        * @default session_control
        * @constant
-       * @enum {string}
        */
       object: 'session_control';
       /** Session */
@@ -4909,7 +4864,9 @@ export interface components {
        * Launch Params
        * @description A flat JSON object handed to the app when it is opened (only with `app`). Not applied when `reuse` returns a session that already exists. Not accepted for a Samsung TV session (`device_type` `tizen`): 422 `invalid_request`.
        */
-      launch_params?: Record<string, unknown> | null;
+      launch_params?: {
+        [key: string]: unknown;
+      } | null;
       /**
        * Model
        * @description The device model's name, an opaque label. Use it exactly as returned.
@@ -4974,7 +4931,6 @@ export interface components {
        * Object
        * @default session
        * @constant
-       * @enum {string}
        */
       object: 'session';
       queue: components['schemas']['SessionQueueOut'] | null;
@@ -5039,7 +4995,9 @@ export interface components {
        * Launch Params
        * @description A flat JSON object handed to the app when it is opened after the install. Not accepted for a Samsung TV session: 422 `invalid_request`.
        */
-      launch_params?: Record<string, unknown> | null;
+      launch_params?: {
+        [key: string]: unknown;
+      } | null;
     };
     /** SessionList */
     SessionList: {
@@ -5051,7 +5009,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -5103,7 +5060,6 @@ export interface components {
        * Object
        * @default session
        * @constant
-       * @enum {string}
        */
       object: 'session';
       queue: components['schemas']['SessionQueueOut'] | null;
@@ -5135,7 +5091,6 @@ export interface components {
        * Object
        * @default session_presence
        * @constant
-       * @enum {string}
        */
       object: 'session_presence';
       /** Session */
@@ -5182,7 +5137,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -5210,7 +5164,6 @@ export interface components {
        * Object
        * @default share
        * @constant
-       * @enum {string}
        */
       object?: 'share';
       /** Platform */
@@ -5293,7 +5246,6 @@ export interface components {
        * Object
        * @default signing_credential
        * @constant
-       * @enum {string}
        */
       object: 'signing_credential';
       /** Platform */
@@ -5320,7 +5272,6 @@ export interface components {
        * Deleted
        * @default true
        * @constant
-       * @enum {boolean}
        */
       deleted?: true;
       /** Id */
@@ -5329,7 +5280,6 @@ export interface components {
        * Object
        * @default signing_credential
        * @constant
-       * @enum {string}
        */
       object?: 'signing_credential';
     };
@@ -5373,7 +5323,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -5487,7 +5436,6 @@ export interface components {
        * Object
        * @default store_key
        * @constant
-       * @enum {string}
        */
       object: 'store_key';
       /** Store */
@@ -5511,7 +5459,6 @@ export interface components {
        * Object
        * @default store_key_check
        * @constant
-       * @enum {string}
        */
       object: 'store_key_check';
       /** Status */
@@ -5525,7 +5472,6 @@ export interface components {
        * Deleted
        * @default true
        * @constant
-       * @enum {boolean}
        */
       deleted?: true;
       /** Id */
@@ -5534,7 +5480,6 @@ export interface components {
        * Object
        * @default store_key
        * @constant
-       * @enum {string}
        */
       object?: 'store_key';
     };
@@ -5548,7 +5493,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -5671,7 +5615,6 @@ export interface components {
        * Object
        * @default submission
        * @constant
-       * @enum {string}
        */
       object: 'submission';
       /** Play Key */
@@ -5834,7 +5777,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -5853,7 +5795,6 @@ export interface components {
        * Object
        * @default submission_log
        * @constant
-       * @enum {string}
        */
       object: 'submission_log';
       /** Offset */
@@ -5964,7 +5905,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object: 'list';
     };
@@ -5991,12 +5931,13 @@ export interface components {
       /** Livemode */
       livemode: boolean;
       /** Manifest */
-      manifest: Record<string, unknown>;
+      manifest: {
+        [key: string]: unknown;
+      };
       /**
        * Object
        * @default template_revision
        * @constant
-       * @enum {string}
        */
       object?: 'template_revision';
       /** Published By */
@@ -6100,7 +6041,6 @@ export interface components {
        * Object
        * @default testflight_group
        * @constant
-       * @enum {string}
        */
       object: 'testflight_group';
     };
@@ -6149,7 +6089,6 @@ export interface components {
        * Object
        * @default testflight_test_information
        * @constant
-       * @enum {string}
        */
       object: 'testflight_test_information';
       /** Privacy Policy Url */
@@ -6176,7 +6115,9 @@ export interface components {
        * Args
        * @description The tool's own arguments.
        */
-      args?: Record<string, unknown>;
+      args?: {
+        [key: string]: unknown;
+      };
       /**
        * Tool
        * @description One of the tools listed in the operation.
@@ -6238,8 +6179,9 @@ export interface components {
      *     input resumes once it is back; on a session that stays in its app, phones and tablets
      *     included, this refusal read ``action_failed`` before), ``capture_refused`` (a
      *     ``screenshot`` of a screen the app keeps out of screenshots, such as a PIN or payment
-     *     screen on Android 13 and 14: no image, read the screen with ``ui_tree``; before, this
-     *     was ``ok`` true with an empty data URL, ``data:image/png;base64,``),
+     *     screen on Android 13 and later: no image, read the screen with ``ui_tree``; before,
+     *     this was ``ok`` true with an empty data URL, ``data:image/png;base64,``, or on
+     *     Android 15 and later a black picture),
      *     ``action_failed`` (any other refusal). Its sentence is in the result's text.
      */
     ToolResultOut: {
@@ -6248,7 +6190,6 @@ export interface components {
        * Object
        * @default tool_result
        * @constant
-       * @enum {string}
        */
       object: 'tool_result';
       observation: components['schemas']['ToolObservation'] | null;
@@ -6314,7 +6255,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -6360,7 +6300,6 @@ export interface components {
        * Object
        * @default usage_record
        * @constant
-       * @enum {string}
        */
       object?: 'usage_record';
       price: components['schemas']['UsagePrice'] | null;
@@ -6403,7 +6342,6 @@ export interface components {
        * Object
        * @default usage_summary
        * @constant
-       * @enum {string}
        */
       object?: 'usage_summary';
       /** Units */
@@ -6567,7 +6505,6 @@ export interface components {
        * Object
        * @default webhook_delivery
        * @constant
-       * @enum {string}
        */
       object?: 'webhook_delivery';
       /** Status */
@@ -6583,7 +6520,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -6621,7 +6557,6 @@ export interface components {
        * Object
        * @default webhook_delivery
        * @constant
-       * @enum {string}
        */
       object?: 'webhook_delivery';
       /** Status */
@@ -6637,7 +6572,6 @@ export interface components {
        * Object
        * @default list
        * @constant
-       * @enum {string}
        */
       object?: 'list';
     };
@@ -6664,7 +6598,6 @@ export interface components {
        * Object
        * @default webhook_endpoint
        * @constant
-       * @enum {string}
        */
       object?: 'webhook_endpoint';
       /** Previous Secret Expires At */
