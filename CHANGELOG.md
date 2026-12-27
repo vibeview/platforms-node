@@ -7,6 +7,18 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-27
+
+### Added
+
+- `sessions.runAgentTool` results have `reached_device`: when `ok` is false on a tool that acts,
+  `no` says it is certain that nothing was done on the device, so the call can be repeated, and
+  `maybe` that it was done, done in part, or cannot be told: read the screen before you repeat it.
+  `null` otherwise. An open set: handle a value you do not know, or none, as `maybe`.
+- `APIError.reachedDevice`: the same on a `503 device_unreachable` of `sessions.control`,
+  `sessions.launchApp`, `sessions.install` and `sessions.runAgentTool`; absent on every other
+  error and for a tool that only reads.
+
 ## [0.28.2] - 2026-12-22
 
 ### Changed

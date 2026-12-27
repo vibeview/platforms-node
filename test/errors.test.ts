@@ -85,6 +85,16 @@ describe('APIError', () => {
     expect(other.unit).toBeUndefined();
   });
 
+  it('a device_unreachable says whether the call can have acted; no other error does', async () => {
+    const body = (code: string) => ({
+      error: { code, message: 'No.', request_id: 'req_6', reached_device: 'no' },
+    });
+    const error = (await errorFrom(503, body('device_unreachable'))) as APIError;
+    expect(error.reachedDevice).toBe('no');
+    const other = (await errorFrom(503, body('busy'))) as APIError;
+    expect(other.reachedDevice).toBeUndefined();
+  });
+
   it('a RateLimitError carries limit and retryAfterMs', async () => {
     const error = await errorFrom(
       429,

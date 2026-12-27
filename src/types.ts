@@ -284,8 +284,10 @@ export type SessionLaunchAppResult = Schema<'AppLaunchOut'>;
 /** The body of `sessions.install`: the app build and the launch parameters. */
 export type SessionInstallParams = Body<'install_build_into_session'>;
 export type SessionRunAgentToolParams = Body<'run_agent_tool'>;
-/** The answer to `sessions.runAgentTool`. */
-export type SessionRunAgentToolResult = Schema<'ToolResultOut'>;
+/** The answer to `sessions.runAgentTool`. An older server's has no `reached_device`: read that,
+ *  on a tool that acts and whose `ok` is false, as `maybe`. */
+export type SessionRunAgentToolResult = Omit<Schema<'ToolResultOut'>, 'reached_device'> &
+  Partial<Pick<Schema<'ToolResultOut'>, 'reached_device'>>;
 
 /** A Google Play key of the account (never the key file). */
 export type StoreKey = Schema<'StoreKey'>;

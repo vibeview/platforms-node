@@ -1268,7 +1268,7 @@ export interface paths {
      *     - `focus_element_tv`: move the focus to an element (TV).
      *     - `scroll`: turn the remote pointer's wheel over an element (`args.ref`) or where the pointer is (`args.direction` up, down, left or right; `args.steps` 1 to 10): LG TVs only, refused on any other device (422 `tool_refused`).
      *
-     *     The reading tools (`ui_tree`, `screenshot`, `logs`, `find_element`, `wait`) keep the session held but are not use; every other tool is use. A `screenshot` result is an inline data URL (`data:image/png;base64,...`), never a link. A tool that reached the device answers 200 with `ok` (see the result object for what `ok` false means and where its reason is). A tool outside this list is 422 `tool_refused`; bad `args` 422 `invalid_request` (`type_text` at most 10000 characters, `scroll_until_visible` from 1 to 50 scrolls (8 unless given; a long search can take a few minutes), `wait` at most 30 seconds; the body at most 64 KB). A session that is not `active` is 409 `session_not_active`, an ended one 409 `session_ended`, one whose app is not in front yet (or is being brought back) 409 `session_not_ready` (every tool, reads included; retry in a few seconds), a device that cannot run agent tools 409 `tool_refused`. A device that gave no answer (it did not reply in time, or nothing reached it) is 503 `device_unreachable` with `Retry-After`: the tool may or may not have acted. One tool runs on a session at a time; when 4 more already wait, a call is 429 `rate_limited` (`limit` `session_tools`, `Retry-After`). Not idempotent (no `Idempotency-Key`: a repeated tap is a second tap); read the session before retrying.
+     *     The reading tools (`ui_tree`, `screenshot`, `logs`, `find_element`, `wait`) keep the session held but are not use; every other tool is use. A `screenshot` result is an inline data URL (`data:image/png;base64,...`), never a link. A tool that reached the device answers 200 with `ok` (see the result object for what `ok` false means and where its reason is). A tool outside this list is 422 `tool_refused`; bad `args` 422 `invalid_request` (`type_text` at most 10000 characters, `scroll_until_visible` from 1 to 50 scrolls (8 unless given; a long search can take a few minutes), `wait` at most 30 seconds; the body at most 64 KB). A session that is not `active` is 409 `session_not_active`, an ended one 409 `session_ended`, one whose app is not in front yet (or is being brought back) 409 `session_not_ready` (every tool, reads included; retry in a few seconds), a device that cannot run agent tools 409 `tool_refused`. A device that gave no answer (it did not reply in time, or nothing reached it) is 503 `device_unreachable` with `Retry-After`: the tool may or may not have acted, and for a tool that acts `error.reached_device` is `no` when it is certain that it did not, else `maybe`. One tool runs on a session at a time; when 4 more already wait, a call is 429 `rate_limited` (`limit` `session_tools`, `Retry-After`). Not idempotent (no `Idempotency-Key`: a repeated tap is a second tap); read the session before retrying.
      */
     post: operations['run_agent_tool'];
     delete?: never;
@@ -6183,6 +6183,11 @@ export interface components {
      *     this was ``ok`` true with an empty data URL, ``data:image/png;base64,``, or on
      *     Android 15 and later a black picture),
      *     ``action_failed`` (any other refusal). Its sentence is in the result's text.
+     *
+     *     ``reached_device`` (null unless ``ok`` is false on a tool that acts): whether the failed
+     *     action reached the device. ``no``: it is certain that nothing was done, so the call can
+     *     be repeated. ``maybe``: it was done, done in part, or cannot be told: read the screen
+     *     before you repeat it. An open set: handle a value you do not know as ``maybe``.
      */
     ToolResultOut: {
       idle_warning: components['schemas']['ToolIdleWarning'] | null;
@@ -6195,6 +6200,8 @@ export interface components {
       observation: components['schemas']['ToolObservation'] | null;
       /** Ok */
       ok: boolean;
+      /** Reached Device */
+      reached_device: string | null;
       /** Reason */
       reason: string | null;
       /** Result */

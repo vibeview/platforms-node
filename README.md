@@ -1028,6 +1028,9 @@ number again even when a build used one in between, so the next build would get 
 given out. After a failure, read the counters with `apps.versions.list` before you set again.
 `sessions.runAgentTool` waits up to 6 minutes by default (`timeoutMs` changes it): a
 `scroll_until_visible` with a large `max_scrolls` or typing a long text can take a few minutes.
+A failed input says whether it is safe to repeat: `reached_device` on a tool's result whose `ok`
+is false, and `reachedDevice` on a `device_unreachable` error. `no`: nothing was done on the
+device, call it again. `maybe`: it may have been done, so read the screen first.
 A redirect is never followed: it throws a `VibeViewError` (check `baseUrl`).
 
 The `baseUrl` option (default `https://vibeview.io/api/v1`) must be an absolute `https` URL,

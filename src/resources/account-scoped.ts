@@ -554,7 +554,8 @@ export class SessionsResource {
   /**
    * Runs one agent tool on the device. Not idempotent: never retried. `timeoutMs` defaults to 6
    * minutes here: a `scroll_until_visible` down a long list, or typing a long text, can take a
-   * few minutes.
+   * few minutes. A failed action says in `reached_device` whether it can have acted; a call
+   * the device did not answer throws `device_unreachable`, with `APIError.reachedDevice`.
    */
   runAgentTool(
     session: string,

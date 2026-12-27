@@ -45,6 +45,12 @@ export class APIError extends VibeViewError {
    * `accounts.addExtraMinutes`. Absent on every other error.
    */
   readonly unit?: string;
+  /**
+   * On a `503 device_unreachable` of a call that acts: `no` when it is certain that nothing was
+   * done on the device (send it again after `retryAfterMs`), `maybe` when it may have been done
+   * (read the session first). An open set: handle a value you do not know as `maybe`.
+   */
+  readonly reachedDevice?: string;
 
   constructor(init: APIErrorInit) {
     super(init.message);
@@ -57,6 +63,8 @@ export class APIError extends VibeViewError {
     this.retryAfterMs = init.retryAfterMs;
     if (this.code === 'build_minutes_exhausted' && typeof init.error.unit === 'string')
       this.unit = init.error.unit;
+    if (this.code === 'device_unreachable' && typeof init.error.reached_device === 'string')
+      this.reachedDevice = init.error.reached_device;
   }
 }
 
