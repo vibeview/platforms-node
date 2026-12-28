@@ -4784,14 +4784,14 @@ export interface components {
       x?: number | null;
       /**
        * X2
-       * @description A swipe's end.
+       * @description A swipe's end. On `touch_start`, `touch_move` and `touch_end`: a second finger, both or neither.
        */
       x2?: number | null;
       /** Y */
       y?: number | null;
       /**
        * Y2
-       * @description A swipe's end.
+       * @description A swipe's end. On `touch_start`, `touch_move` and `touch_end`: a second finger, both or neither.
        */
       y2?: number | null;
     };

@@ -6680,7 +6680,7 @@
                 "type": "null"
               }
             ],
-            "description": "A swipe's end.",
+            "description": "A swipe's end. On `touch_start`, `touch_move` and `touch_end`: a second finger, both or neither.",
             "title": "X2"
           },
           "y": {
@@ -6707,7 +6707,7 @@
                 "type": "null"
               }
             ],
-            "description": "A swipe's end.",
+            "description": "A swipe's end. On `touch_start`, `touch_move` and `touch_end`: a second finger, both or neither.",
             "title": "Y2"
           }
         },

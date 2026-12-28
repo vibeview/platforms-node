@@ -7,6 +7,15 @@ package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-28
+
+### Changed
+
+- `sessions.control`: `x2` and `y2` on `touch_start`, `touch_move` and `touch_end` are a second
+  finger, so a pinch or a twist can be sent live. Both or neither: one alone, or a second finger on
+  a device that takes one, is a `422 invalid_request`. A `touch_end` is never refused for it and
+  lifts every finger. No type changes.
+
 ## [0.29.0] - 2026-12-27
 
 ### Added
